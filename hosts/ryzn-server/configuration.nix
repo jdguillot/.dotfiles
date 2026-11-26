@@ -603,6 +603,7 @@
     (pkgs.writeShellApplication {
       name = "stream-display";
       runtimeInputs = [
+        pkgs.gnugrep
         pkgs.jq
         pkgs.kdePackages.libkscreen
       ];
@@ -610,9 +611,22 @@
         VIRTUAL_OUTPUT = "HDMI-A-1";
         # Tried in order after an explicit or client-requested mode.
         MODES = "3840x2160@120 3840x2160@60";
+        DESK_OUTPUT = "DP-1";
+        DESK_MODE = "5120x1440@120";
+        DESK_SCALE = "1";
       };
       text = builtins.readFile ./virtual-display/stream-display.sh;
     })
+    # Global shortcut, so the desk can be recovered blind from the keyboard.
+    # kglobalaccel reads the default key from this dir at session start, and
+    # skips entries marked NoDisplay (the app menu never lists this dir).
+    (pkgs.writeTextDir "share/kglobalaccel/stream-display.desktop" ''
+      [Desktop Entry]
+      Type=Application
+      Name=Toggle stream display
+      Exec=/run/current-system/sw/bin/stream-display toggle
+      X-KDE-Shortcuts=Meta+Ctrl+Alt+D
+    '')
     pkgs.iw
   ];
 
