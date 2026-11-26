@@ -722,6 +722,23 @@
     ];
   };
 
+  # ------------------------------------------------------- Logitech (HID++)
+  # The nixpkgs module adds the package and its udev rules only. Its packaged
+  # user unit sits in share/systemd/user, which systemd.packages skips, so
+  # the agent's unit is mirrored here.
+  programs.openlogi.enable = true;
+  systemd.user.services.openlogi-agent = {
+    description = "OpenLogi background agent (Logitech HID++ device control)";
+    after = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    wantedBy = [ "graphical-session.target" ];
+    serviceConfig = {
+      ExecStart = lib.getExe' config.programs.openlogi.package "openlogi-agent";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+  };
+
   # ------------------------------------------------------------ Star Citizen
   # nix-citizen is the LUG wiki's recommended NixOS install. The module also
   # sets vm.max_map_count, fs.file-max, the nofile limit, ntsync and the
