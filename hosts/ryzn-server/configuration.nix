@@ -539,18 +539,29 @@
   # framebuffer (unaffected by the compositing stack) and gets real NVENC,
   # which the 32-bit Steam client cannot. The unit ships wantedBy
   # graphical-session.target, which Plasma reaches; it is rebound to the
-  # user manager's default.target so a manually started gamescope session
-  # (no graphical-session.target) also gets it.
+  # user manager's default.target too, so a manually started gamescope
+  # session (no graphical-session.target) also gets it. `wants` is cleared:
+  # it would pull graphical-session.target up on a seat with no session.
   #
-  # `wants` is cleared with it: the unit pulls graphical-session.target in
-  # otherwise, and that target owns the DankMaterialShell units (dcal,
-  # niri-only), which crash-loop on this seat -- each crash feeding a
-  # drkonqi launcher that also crashes. `partOf` goes for the same reason:
-  # nothing here should stop Sunshine when that target does.
+  # A Sunshine started before logind grants the seat's DRM ACL keeps
+  # running with no display or encoder and never recovers, so the start
+  # waits for one; a new Plasma session restarts it via partOf + wantedBy.
   systemd.user.services.sunshine = {
-    wantedBy = lib.mkForce [ "default.target" ];
+    wantedBy = lib.mkForce [
+      "default.target"
+      "graphical-session.target"
+    ];
     wants = lib.mkForce [ ];
-    partOf = lib.mkForce [ ];
+    serviceConfig.ExecStartPre = pkgs.writeShellScript "sunshine-wait-drm" ''
+      for ((i = 0; i < 90; i++)); do
+        for card in /dev/dri/card*; do
+          [ -r "$card" ] && exit 0
+        done
+        ${pkgs.coreutils}/bin/sleep 1
+      done
+      echo "no readable /dev/dri/card* after 90s" >&2
+      exit 1
+    '';
   };
 
   # rtkit's default of 25 realtime threads per user is spent by PipeWire,
