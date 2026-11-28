@@ -203,6 +203,8 @@ in
 
   systemd.tmpfiles.rules = [
     "L+ /bin/true - - - - ${pkgs.coreutils}/bin/true"
+    # The Frigate exports map every client user to their owner: root only.
+    "d /mnt/frigate 0700 root root -"
   ];
 
   # TrueNAS NFS exports. By IP: a hostname mount races the resolvconf
@@ -356,18 +358,57 @@ in
     };
   };
 
-  networking.firewall = {
-    extraInputRules = ''
-      iifname "vmbr0.40" ct state new drop
-    '';
-    extraForwardRules = ''
-      iifname "vmbr0.40" oifname "vmbr0" drop
-      iifname "vmbr0" oifname "vmbr0.40" drop
-    '';
-    extraCommands = ''
-      iptables -A nixos-fw -s 172.18.0.0/16 -p tcp --dport 8090 -j nixos-fw-accept
-    '';
-  };
+  # iptables backend. nixos-fw is rebuilt on every start; FORWARD and
+  # DOCKER-USER are not, so those rules are checked before inserting.
+  networking.firewall =
+    let
+      nas = "192.168.101.41";
+      # VLAN 40: no new connections to the host or its containers, and no
+      # routing between it and the LAN.
+      forwardRules = [
+        "-i vmbr0.40 -o vmbr0 -j DROP"
+        "-i vmbr0 -o vmbr0.40 -j DROP"
+      ];
+      # Only the host mounts the NAS; containers may not speak NFS to it.
+      # Interface-scoped: bridged VM traffic also crosses FORWARD here.
+      dockerUserRules = [
+        "-i vmbr0.40 -m conntrack --ctstate NEW -j DROP"
+      ]
+      ++
+        lib.concatMap
+          (i: [
+            "-i ${i} -d ${nas} -p tcp -m multiport --dports 111,2049 -j DROP"
+            "-i ${i} -d ${nas} -p udp -m multiport --dports 111,2049 -j DROP"
+          ])
+          [
+            "docker0"
+            "br-+"
+          ];
+      ensure =
+        cmd: chain: r:
+        "${cmd} -C ${chain} ${r} 2>/dev/null || ${cmd} -I ${chain} ${r}";
+      remove =
+        cmd: chain: r:
+        "${cmd} -D ${chain} ${r} 2>/dev/null || true";
+    in
+    {
+      extraCommands = ''
+        iptables -A nixos-fw -s 172.18.0.0/16 -p tcp --dport 8090 -j nixos-fw-accept
+        ip46tables -I nixos-fw 1 -i vmbr0.40 -m conntrack --ctstate NEW -j nixos-fw-refuse
+        ${lib.concatMapStringsSep "\n" (
+          r: "${ensure "iptables" "FORWARD" r}\n${ensure "ip6tables" "FORWARD" r}"
+        ) forwardRules}
+        # Docker creates DOCKER-USER later in boot and keeps existing rules.
+        iptables -N DOCKER-USER 2>/dev/null || true
+        ${lib.concatMapStringsSep "\n" (ensure "iptables" "DOCKER-USER") dockerUserRules}
+      '';
+      extraStopCommands = ''
+        ${lib.concatMapStringsSep "\n" (
+          r: "${remove "iptables" "FORWARD" r}\n${remove "ip6tables" "FORWARD" r}"
+        ) forwardRules}
+        ${lib.concatMapStringsSep "\n" (remove "iptables" "DOCKER-USER") dockerUserRules}
+      '';
+    };
 
   services.openssh.settings = {
     AcceptEnv = lib.mkForce [
