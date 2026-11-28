@@ -1,8 +1,5 @@
-# Coral USB EdgeTPU, merged over compose.yaml when coral.enable is set.
-# The stick enumerates as 1a6e:089a, then re-enumerates as 18d1:9302 with a
-# new device number once the runtime loads its firmware: a single mapped
-# node goes stale, so bind the whole bus live and allow USB char devices.
-# Docs: https://docs.frigate.video/troubleshooting/edgetpu
+# Coral USB, merged over compose.yaml when coral.enable is set. The whole
+# bus is bound because the stick re-enumerates after firmware load.
 
 services:
   frigate:

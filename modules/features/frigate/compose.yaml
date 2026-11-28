@@ -1,23 +1,15 @@
-# Frigate -- NVR with object detection. Placeholders are filled by the
-# module; secrets reach Frigate as FRIGATE_* variables from the SOPS dotenv
-# staged at /run/frigate/env, which config.yml references as {FRIGATE_*}.
-# The only network is a macvlan on the camera VLAN, so there are no ports:
-# clients reach the container's own address through the router.
-# Day-2 ops: `frigate-compose`. Docs: https://docs.frigate.video/frigate/installation
+# Frigate NVR. @NAME@ placeholders are filled by the module.
+# Docs: https://docs.frigate.video/frigate/installation
 
 services:
   frigate:
-    # Frigate's 0.x minors are its breaking releases (config migrations,
-    # removed keys): the bump takes patch releases only.
+    # 0.x minors are breaking: patch releases only.
     # bump: pattern=^0\.18\.[0-9]+$
     image: ghcr.io/blakeblackshear/frigate:0.18.3
     container_name: frigate
-    # "no", not unless-stopped: docker would otherwise restore this at
-    # boot before the unit's ExecStartPre stages secrets into /run.
+    # The systemd unit owns the lifecycle.
     restart: "no"
 
-    # Upstream's calculator gives ~140 MB for the current cameras; Frigate
-    # refuses to start below its own estimate.
     shm_size: "@SHM_SIZE@"
 
     env_file:
@@ -26,20 +18,15 @@ services:
       TZ: "@TZ@"
 
     devices:
-      # One render node, renamed to the path Frigate's presets assume, so
-      # VAAPI can never pick another GPU on the host. Long syntax: by-path
-      # names contain colons.
+      # Long syntax: by-path names contain colons.
       - source: "@RENDER_DEVICE@"
         target: /dev/dri/renderD128
         permissions: rwm
 
     volumes:
-      # config.yml (seeded once, then Frigate's), frigate.db, model cache.
       - "@STATE_DIR@/config:/config"
-      # Recordings, clips, exports: the NAS export.
       - "@MEDIA_DIR@:/media/frigate"
       - /etc/localtime:/etc/localtime:ro
-      # Segments land here before they move to /media; RAM, not the NAS.
       - type: tmpfs
         target: /tmp/cache
         tmpfs:
