@@ -185,8 +185,7 @@ in
       for p in \
         "$HOME/.local/share/Steam/steamapps/common" \
         "$HOME/.local/share/Steam/steamapps/shadercache" \
-        "$HOME/.local/share/Steam/steamapps/downloading" \
-        "$HOME/Games/rsi-launcher/drive_c/Program Files/Roberts Space Industries/StarCitizen"; do
+        "$HOME/.local/share/Steam/steamapps/downloading"; do
         [ -d "$(dirname "$p")" ] || continue
         if [ ! -e "$p" ]; then
           run ${pkgs.btrfs-progs}/bin/btrfs subvolume create "$p"

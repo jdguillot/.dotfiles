@@ -11,7 +11,6 @@
   imports = [
     ../../modules
     inputs.nix-index-database.nixosModules.nix-index
-    inputs.nix-citizen.nixosModules.default
 
     ./hardware-configuration.nix
     ./disk-config.nix
@@ -70,9 +69,6 @@
           # them a resume kills UVM and Ollama silently degrades to CPU.
           # Sleep is also refused outright below.
           powerManagement = true;
-          # Star Citizen's Vulkan renderer hits Device Lost within a minute
-          # of the main menu on 595 (stable).
-          driverBranch = "latest";
         };
       };
 
@@ -110,7 +106,7 @@
           back_button_timeout = 2000;
 
           # The Steam Frame's Moonlight sends left clicks as touchscreen
-          # taps, which Wine apps (the RSI Launcher) ignore. Disabled, Sunshine
+          # taps, which Wine apps ignore. Disabled, Sunshine
           # turns pen/touch into ordinary mouse input for every client.
           native_pen_touch = "disabled";
 
@@ -596,8 +592,7 @@
 
   # ------------------------------------------------------- streaming output
   # A 4K output for streaming with no monitor attached: an HDMI dummy plug
-  # in the 5090's HDMI-A-1. It replaced a kernel-forced EDID on that
-  # connector, the suspected cause of Star Citizen's Vulkan Device Lost.
+  # in the 5090's HDMI-A-1.
   #
   # Connector names are numbered across both GPUs in driver-registration
   # order, which races in stage 2. The softdep makes the 5090 register first
@@ -750,42 +745,10 @@
     };
   };
 
-  # ------------------------------------------------------------ Star Citizen
-  # nix-citizen is the LUG wiki's recommended NixOS install. The module also
-  # sets vm.max_map_count, fs.file-max, the nofile limit, ntsync and the
-  # joystick udev rules from the wiki's prerequisites.
-  programs.rsi-launcher = {
-    enable = true;
-    # Off: rsi-launcher/wine-astral then come from the flake's own package
-    # set, which its cachix serves; the overlay rebuilds wine locally.
-    includeOverlay = false;
-    # LUG Wine (the LUG wiki's recommended runner) instead of the default
-    # wine-astral, which loses the Vulkan device at the main menu here.
-    wine = inputs.nix-citizen.packages.${pkgs.stdenv.hostPlatform.system}.lug-wine-bin;
-    # winex11 via XWayland: under the enforced Wayland driver no submitted
-    # Vulkan work ever starts on the 5090, and SC reports Device Lost at the
-    # main menu.
-    enforceWaylandDrv = false;
-    # VR: Wine's wineopenxr.so loads the host libopenxr_loader.so.1, which
-    # the launcher's FHS sandbox does not ship, so the game finds no runtime.
-    package = inputs.nix-citizen.packages.${pkgs.stdenv.hostPlatform.system}.rsi-launcher.override {
-      extraLibs = p: [ p.openxr-loader ];
-    };
-  };
-
-  nix.settings = {
-    substituters = [ "https://nix-citizen.cachix.org" ];
-    trusted-public-keys = [
-      "nix-citizen.cachix.org-1:lPMkWc2X8XD4/7YPEEwXKKBg+SVbYTVrAaLA2wQTKCo="
-    ];
-  };
-
   # Absorbs spikes in RAM; the 16G swapfile stays as last-resort overflow.
-  # 100% (zram-size = ram, zstd) is the LUG wiki's figure for 32GB running
-  # Star Citizen; it is a cap on compressed swap, not a reservation.
   zramSwap = {
     enable = true;
-    memoryPercent = 100;
+    memoryPercent = 50;
   };
 
   # Aggressive on purpose: swapping to zram is cheap.

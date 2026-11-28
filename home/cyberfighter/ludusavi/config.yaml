@@ -76,13 +76,4 @@ cloud:
   remote: ~
   path: ludusavi-backup
   synchronize: true
-# Not in the manifest under the RSI launcher's prefix. Characters are
-# server-side; this is settings and keybinds, inside the StarCitizen
-# subvolume that the /home snapshots skip.
-customGames:
-  - name: Star Citizen (settings and keybinds)
-    integration: override
-    files:
-      - "/home/cyberfighter/Games/rsi-launcher/drive_c/Program Files/Roberts Space Industries/StarCitizen/*/user"
-    registry: []
-    installDir: []
+customGames: []
