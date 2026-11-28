@@ -177,7 +177,8 @@ in
       frigate = {
         enable = true;
         configFile = ./frigate.yml;
-        mediaDir = "/mnt/frigate/media";
+        # Recordings and clips are separate NAS exports mounted under it.
+        mediaDir = "/mnt/frigate";
         # The Iris Xe; renderD numbers can swap with the Quadro present.
         renderDevice = "/dev/dri/by-path/pci-0000:00:02.0-render";
         memory = "6g";
@@ -186,8 +187,9 @@ in
           parent = "vmbr0.30";
           subnet = "192.168.30.0/26";
           gateway = "192.168.30.1";
-          # Temporary until cutover.
-          address = "192.168.30.61";
+          address = "192.168.30.33";
+          # Fixed, so the router's DHCP reservation for the address holds.
+          macAddress = "02:35:7c:cc:13:f7";
         };
       };
 
@@ -238,8 +240,15 @@ in
       "/mnt/immich/library/norma" = nas "/mnt/Main/Data/userData/Norma/Photos";
 
       # Frigate media only; its database stays on local disk.
-      "/mnt/frigate/media" = nas "/mnt/Main/Data/object-storage/frigate";
+      "/mnt/frigate/recordings" = nas "/mnt/Main/Data/cameras/recordings";
+      "/mnt/frigate/clips" = nas "/mnt/Main/Data/cameras/clips";
     };
+
+  # The module requires only mediaDir itself; the exports sit below it.
+  systemd.services.frigate.unitConfig.RequiresMountsFor = [
+    "/mnt/frigate/recordings"
+    "/mnt/frigate/clips"
+  ];
 
   # Swap is an NVMe btrfs file here, not zram: paging out an idle pve daemon
   # costs a disk round-trip and stalls the web UI on next use. Prefer
