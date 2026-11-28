@@ -12,6 +12,7 @@
   config,
   lib,
   pkgs,
+  utils,
   ...
 }:
 
@@ -22,6 +23,7 @@ let
   runtimeEnv = "/run/frigate/env";
   etcDir = "/etc/frigate";
   liveConfig = "${cfg.stateDir}/config/config.yml";
+  parentDevice = "${utils.escapeSystemdPath "/sys/subsystem/net/devices/${cfg.network.parent}"}.device";
 
   composeYaml = pkgs.replaceVars ./compose.yaml {
     SHM_SIZE = cfg.shmSize;
@@ -251,7 +253,13 @@ in
 
     # The media mount must be there before compose binds it, or recordings
     # fill the root filesystem under the mountpoint.
-    systemd.services.frigate.unitConfig.RequiresMountsFor = [ cfg.mediaDir ];
+    # Compose creates the macvlan at `up`, and docker refuses a missing
+    # parent: wait for the VLAN link rather than burn the start limit.
+    systemd.services.frigate = {
+      unitConfig.RequiresMountsFor = [ cfg.mediaDir ];
+      requires = [ parentDevice ];
+      after = [ parentDevice ];
+    };
 
     sops.secrets.${cfg.secrets.envSecret} = {
       mode = "0400";
