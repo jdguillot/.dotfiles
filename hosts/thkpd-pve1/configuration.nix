@@ -173,6 +173,24 @@ in
         };
       };
 
+      # NVR on the camera VLAN. Needs the `frigate-env` sops secret.
+      frigate = {
+        enable = true;
+        configFile = ./frigate.yml;
+        mediaDir = "/mnt/frigate/media";
+        # The Iris Xe; renderD numbers can swap with the Quadro present.
+        renderDevice = "/dev/dri/by-path/pci-0000:00:02.0-render";
+        memory = "6g";
+        publicHost = "frigate.cyberfighter.space";
+        network = {
+          parent = "vmbr0.30";
+          subnet = "192.168.30.0/26";
+          gateway = "192.168.30.1";
+          # Temporary until cutover.
+          address = "192.168.30.61";
+        };
+      };
+
       sops = {
         enable = true;
         defaultSopsFile = ../../secrets/secrets.yaml;
@@ -218,6 +236,9 @@ in
       "/mnt/immich/library/porscha" = nas "/mnt/Main/Data/userData/Porscha/Photos";
       "/mnt/immich/library/bella" = nas "/mnt/Main/Data/userData/Bella/Photos";
       "/mnt/immich/library/norma" = nas "/mnt/Main/Data/userData/Norma/Photos";
+
+      # Frigate media only; its database stays on local disk.
+      "/mnt/frigate/media" = nas "/mnt/Main/Data/object-storage/frigate";
     };
 
   # Swap is an NVMe btrfs file here, not zram: paging out an idle pve daemon
@@ -272,6 +293,14 @@ in
         vlanConfig.Id = 40;
       };
 
+      netdevs."vmbr0.30" = {
+        netdevConfig = {
+          Name = "vmbr0.30";
+          Kind = "vlan";
+        };
+        vlanConfig.Id = 30;
+      };
+
       networks."10-lan-bridge" = {
         matchConfig.Name = "vmbr0";
         networkConfig = {
@@ -282,7 +311,10 @@ in
             "192.168.101.1"
             "1.1.1.1"
           ];
-          VLAN = [ "vmbr0.40" ];
+          VLAN = [
+            "vmbr0.40"
+            "vmbr0.30"
+          ];
         };
         linkConfig.RequiredForOnline = "routable";
         bridgeVLANs = [
@@ -298,6 +330,17 @@ in
         matchConfig.Name = "vmbr0.40";
         networkConfig = {
           Address = [ "192.168.40.39/24" ];
+        };
+        linkConfig.RequiredForOnline = "no";
+      };
+
+      # Link only, for Frigate's macvlan; the host takes no address here.
+      networks."20-vmbr0-30" = {
+        matchConfig.Name = "vmbr0.30";
+        networkConfig = {
+          LinkLocalAddressing = "no";
+          IPv6AcceptRA = false;
+          ConfigureWithoutCarrier = true;
         };
         linkConfig.RequiredForOnline = "no";
       };

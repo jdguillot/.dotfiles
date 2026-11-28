@@ -1,0 +1,200 @@
+# Seed only (see the frigate module); {FRIGATE_*} values come from sops.
+
+version: 0.18-0
+
+mqtt:
+  host: "{FRIGATE_MQTT_HOST}"
+  user: "{FRIGATE_MQTT_USER}"
+  password: "{FRIGATE_MQTT_PASSWORD}"
+
+detectors:
+  ov:
+    type: openvino
+    device: GPU
+
+model:
+  width: 300
+  height: 300
+  input_tensor: nhwc
+  input_pixel_format: bgr
+  path: /openvino-model/ssdlite_mobilenet_v2.xml
+  labelmap_path: /openvino-model/coco_91cl_bkgr.txt
+
+ffmpeg:
+  hwaccel_args: preset-vaapi
+  output_args:
+    record: preset-record-generic-audio-aac
+
+detect:
+  enabled: true
+
+snapshots:
+  enabled: true
+  timestamp: false
+  bounding_box: true
+  retain:
+    default: 10
+    objects:
+      person: 15
+
+live:
+  quality: 1
+
+cameras:
+  front_doorbell:
+    ffmpeg:
+      inputs:
+        - path: "rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@127.0.0.1:8554/front_doorbell"
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+            - detect
+    detect:
+      width: 768
+      height: 1024
+    motion:
+      threshold: 25
+      contour_area: 150
+      mask:
+        motion_mask_1:
+          friendly_name: Motion Mask 1
+          enabled: true
+          coordinates: 528,908,524,889,384,498,238,889,238,909
+        motion_mask_2:
+          friendly_name: Motion Mask 2
+          enabled: true
+          coordinates: 148,377,104,390,73,421,66,474,83,475,100,489,131,453,215,445,188,377
+        motion_mask_3:
+          friendly_name: Motion Mask 3
+          enabled: true
+          coordinates: 237,437,223,433,196,437,179,435,160,437,139,443,120,452,102,459,89,467,85,491,84,517,83,540,88,557,73,571,70,591,83,597,97,609,112,611,112,601,109,572,110,545,113,520,116,502,130,480,148,467,167,461,189,467,228,493
+        motion_mask_4:
+          friendly_name: Motion Mask 4
+          enabled: true
+          coordinates: 55,477,51,497,80,500,80,480
+    zones:
+      walkway:
+        coordinates: 0,846,36,892,116,957,236,1005,350,1024,458,1024,573,991,680,927,768,848,768,405,768,58,576,49,553,289,563,507,230,499,233,723,121,638,48,614,23,547,0,550
+        filters:
+          person:
+            min_score: 0.3
+            threshold: 0.5
+    objects:
+      track:
+        - person
+        - dog
+        - cat
+        - bird
+        - car
+    record:
+      enabled: true
+      alerts:
+        retain:
+          days: 30
+        pre_capture: 5
+        post_capture: 5
+      detections:
+        retain:
+          days: 30
+        pre_capture: 5
+        post_capture: 5
+      continuous:
+        days: 30
+      motion:
+        days: 0
+
+  garage:
+    ffmpeg:
+      inputs:
+        - path: "rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@127.0.0.1:8554/garage"
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+        - path: "rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@127.0.0.1:8554/garage_sub"
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+    detect:
+      width: 640
+      height: 480
+    motion:
+      threshold: 15
+      contour_area: 60
+      delta_alpha: 0.3
+    objects:
+      track:
+        - person
+        - dog
+        - cat
+    record:
+      enabled: true
+      alerts:
+        retain:
+          days: 31
+        pre_capture: 5
+        post_capture: 5
+      detections:
+        retain:
+          days: 31
+        pre_capture: 5
+        post_capture: 5
+      continuous:
+        days: 14
+      motion:
+        days: 0
+
+  living_room:
+    ffmpeg:
+      inputs:
+        - path: "rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@127.0.0.1:8554/living_room"
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+        - path: "rtsp://{FRIGATE_RTSP_USER}:{FRIGATE_RTSP_PASSWORD}@127.0.0.1:8554/living_room_sub"
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+    detect:
+      width: 640
+      height: 480
+    motion:
+      threshold: 15
+      contour_area: 60
+      delta_alpha: 0.3
+    objects:
+      track:
+        - person
+        - dog
+        - cat
+    record:
+      enabled: true
+      alerts:
+        retain:
+          days: 14
+        pre_capture: 5
+        post_capture: 5
+      detections:
+        retain:
+          days: 14
+        pre_capture: 5
+        post_capture: 5
+      continuous:
+        days: 7
+      motion:
+        days: 0
+
+go2rtc:
+  rtsp:
+    username: "{FRIGATE_RTSP_USER}"
+    password: "{FRIGATE_RTSP_PASSWORD}"
+  streams:
+    front_doorbell:
+      - "rtsp://{FRIGATE_CAM_A_USER}:{FRIGATE_CAM_A_PASS}@{FRIGATE_CAM_A_HOST}:554"
+    garage:
+      - "rtsp://{FRIGATE_CAM_B_USER}:{FRIGATE_CAM_B_PASS}@{FRIGATE_CAM_B_HOST}:554/Streaming/Channels/101"
+    garage_sub:
+      - "rtsp://{FRIGATE_CAM_B_USER}:{FRIGATE_CAM_B_PASS}@{FRIGATE_CAM_B_HOST}:554/Streaming/Channels/102"
+    living_room:
+      - "rtsp://{FRIGATE_CAM_C_USER}:{FRIGATE_CAM_C_PASS}@{FRIGATE_CAM_C_HOST}:554/cam/realmonitor?channel=1&subtype=0"
+    living_room_sub:
+      - "rtsp://{FRIGATE_CAM_C_USER}:{FRIGATE_CAM_C_PASS}@{FRIGATE_CAM_C_HOST}:554/cam/realmonitor?channel=1&subtype=1"
