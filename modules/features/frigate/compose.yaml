@@ -1,4 +1,4 @@
-# Frigate NVR. @NAME@ placeholders are filled by the module.
+# Frigate NVR. Placeholders are filled by the module.
 # Docs: https://docs.frigate.video/frigate/installation
 
 services:
