@@ -284,6 +284,7 @@ Example:
 | `traefik` | `enable`, `dnsDomain`, `email`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dnsResolvers`, `rateLimit`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
 | `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `openFirewall`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
 | `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `stateDir`, `storageTemplate`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,modelTtl,ocr,local.{enable,device,memory}}`, `memory.{server,database}`, `tailnetService.{enable,name}`, `secrets.envSecret`, `mlServer.{enable,device,port,bind,allowedClients,memory,stateDir}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
+| `frigate` | `enable`, `configFile`, `stateDir`, `mediaDir`, `renderDevice`, `memory`, `shmSize`, `tls`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `coral.enable`, `secrets.{envSecret,sopsFile}` | NVR with object detection as a compose project whose only interface is a macvlan on the camera VLAN, so the router, not this host, decides who reaches it (traefik included, via a `url` route to the authenticated port 8971); `config.yml` is a host-local seed copied in once, then owned by Frigate; see [Frigate](#frigate-frigate) below | <https://docs.frigate.video/> |
 | `autoReboot` | `enable`, `schedule`, `randomizedDelay`, `warningMinutes`, `postpone.{duration,max}` | takes the pending reboot a kernel bump leaves behind: a timer compares `initrd`/`kernel`/`kernel-modules` between `/run/booted-system` and the system *profile* (the same test nixpkgs' `system.autoUpgrade` makes, and the profile rather than `/run/current-system` because `--boot` moves the profile without activating) and reboots only when they differ; with sessions open it warns first via `shutdown -r +N` (which wall-broadcasts) plus a `notify-send` per graphical session, and `reboot-postpone` defers it a bounded number of times; asserts `boot.kernel.enable`, so not for WSL hosts. Does not verify the host came back — a machine cannot report its own failure to return | <https://www.freedesktop.org/software/systemd/man/systemd.timer.html> |
 | `github-runner` | `enable`, `url`, `name`, `count`, `ephemeral`, `extraLabels`, `extraPackages`, `extraGroups`, `secrets.token`, `tokenFile` | native self-hosted GitHub Actions runner (`services.github-runners`); jobs share the host's `/nix/store` and nix-daemon, so there is no per-job disk budget; ephemeral by default since the repo is public — pair with "Require approval for all outside collaborators"; ephemeral runners are exempt from restart-on-switch (`restartIfChanged = false`), since a switch would cancel the job in flight — each picks up a changed unit, including a new `extraPackages` PATH, when its current job ends | <https://mynixos.com/search?q=services.github-runners> |
 | `deptui-agent` | `enable`, `watches.<name>` (`repo`, `branch`/`tag`, `interval`/`cron`, `hosts.<node>` flag sets), `settings`, `listen.{enable,address,port}`, `openFirewall`, `gitCryptKeyFile`, `secrets.{listenToken,gitCryptKey}`, `groupMembers`, `addToSystemPackages` | unattended deploy-rs runner (wraps `inputs.deptui.nixosModules.deptui-agent`); polls watched repos with `git ls-remote` and deploys from a private clone; runs as its own system user whose self-generated ssh public key sits in `ssh.authorizedKeys`; a watch that sets `git_crypt_key_file = gitCryptKeyFile` gets the base64 `secrets.gitCryptKey` sops secret decoded there at activation; the optional TCP listener exposes only bearer-token-gated kick/status for CI; control socket is group-gated — `groupMembers` grants `deptui-agent status`/`kick` without sudo | <https://github.com/jdguillot/deptui> |
@@ -450,6 +451,53 @@ moving it aside, creating the subvolume, and moving the contents back.
 **Recovery.** `stateDir/postgres` is the only state a rebuild cannot
 recreate. Restore per <https://docs.immich.app/administration/backup-and-restore>
 from the newest dump in `dataDir/backups`, with the same `version`.
+
+#### Frigate (`frigate`)
+
+NVR with object detection. Three choices shape the module.
+
+**Isolation by macvlan.** The container's only network is a macvlan on
+`network.parent`, the camera VLAN's link, which the host carries without an
+address. A host cannot talk to its own macvlan children, and docker
+publishes no ports, so the NixOS firewall never sees Frigate's traffic:
+every client, traefik included, reaches the container's address through the
+router, and the router's rules are the access list. Traefik's
+`routes.frigate` is a `url` route that leaves by the host's LAN address and
+comes back in on the camera VLAN; allow exactly that source on 8971. The
+container's own egress (MQTT broker, cameras on other VLANs) goes the same
+way through `network.gateway`. Image pulls are the docker daemon's, on the
+host's network, so the container itself needs no Internet.
+
+**Seeded, writable config.** `configFile` (a native Frigate `config.yml`
+kept in the host's folder) is copied to `stateDir/config/config.yml` by the
+unit's prepare step only when that file is absent. From then on it is
+Frigate's: the UI editor and mask/zone saves write it, and Frigate migrates
+it itself on a version bump. The repo copy is a reference: pull UI edits
+back by copying the live file over it and reviewing the diff. To re-seed,
+stop the unit and move the live file aside. The seed lands in the Nix
+store, so credentials and camera addresses appear only as `{FRIGATE_*}`
+placeholders (Frigate substitutes them in MQTT settings, camera input
+paths and go2rtc streams); the values are a dotenv under
+`secrets.envSecret`, passed to the container as an `env_file`. After the
+first UI save, check that the live file still holds placeholders, not the
+resolved values, before pulling it back.
+
+**Pinned to a minor line.** Frigate's 0.x minors are its breaking releases,
+so the image line carries `# bump: pattern=^0\.18\.[0-9]+$` and the weekly
+bump takes patch releases only. A minor upgrade is a manual change; the
+unit snapshots `stateDir` (the SQLite DB and the live config) before every
+start, and the rollback is the same as Immich's above with `frigate` in
+place of `immich`.
+
+Storage: `stateDir` is local disk (SQLite on NFS risks corruption);
+`mediaDir` is the NAS mount for recordings, ordered with
+`RequiresMountsFor` so a missing mount fails the unit instead of filling
+the root filesystem. `renderDevice` is renamed to `/dev/dri/renderD128`
+inside the container for VAAPI and the OpenVINO detector; on a host with
+two GPUs give the `/dev/dri/by-path/` name, since renderD numbers follow
+probe order. `coral.enable` binds the whole `/dev/bus/usb` live (the Coral
+re-enumerates with a new device number after its firmware loads) and adds
+the host udev rules.
 
 #### Proxmox (`proxmox`)
 
