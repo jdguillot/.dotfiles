@@ -193,6 +193,14 @@ in
         };
       };
 
+      # YouTube downloader. Needs the `pinchflat-env` sops secret and DNS for
+      # pinchflat.cyberfighter.space -> 192.168.101.39.
+      pinchflat = {
+        enable = true;
+        publicHost = "pinchflat.cyberfighter.space";
+        downloadsDir = "/mnt/media/downloads";
+      };
+
       sops = {
         enable = true;
         defaultSopsFile = ../../secrets/secrets.yaml;
@@ -244,6 +252,9 @@ in
       # Frigate media only; its database stays on local disk.
       "/mnt/frigate/recordings" = nas "/mnt/Main/Data/cameras/recordings";
       "/mnt/frigate/clips" = nas "/mnt/Main/Data/cameras/clips";
+
+      # Pinchflat downloads; the container writes as root.
+      "/mnt/media/downloads" = nas "/mnt/Main/Data/Shared/Media/Downloads";
     };
 
   # The module requires only mediaDir itself; the exports sit below it.

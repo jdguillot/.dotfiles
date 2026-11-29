@@ -58,7 +58,7 @@ Use the README for the quick map, then jump into the focused docs:
 | `razer-nixos` | `desktop` | `dev` | `hosts/razer-nixos/` | `cyberfighter@razer-nixos` | no | Niri workstation with gaming, Docker, Flatpak, Cachix, SOPS, VPN, and TrueNAS mounts |
 | `sys-galp-nix` | `desktop` | — | `hosts/sys-galp-nix/` | `cyberfighter@sys-galp-nix` | yes (boot) | Plasma 6 laptop with gaming, Bluetooth, Flatpak, SOPS, and Waydroid |
 | `work-nix-wsl` | `wsl` | `dev` | `hosts/work-nix-wsl/` | `jdguillot@work-nix-wsl` | no | WSL with VS Code Server, Docker Desktop, Tailscale, SSH, and a SOPS-managed work CA |
-| `thkpd-pve1` | `minimal` | — | `hosts/thkpd-pve1/` | `cyberfighter@thkpd-pve1` | yes | Proxmox VE host with bridge networking, Docker, traefik, attic, Immich (originals on TrueNAS NFS), Frigate, Tailscale, and SOPS |
+| `thkpd-pve1` | `minimal` | — | `hosts/thkpd-pve1/` | `cyberfighter@thkpd-pve1` | yes | Proxmox VE host with bridge networking, Docker, traefik, attic, Immich (originals on TrueNAS NFS), Frigate, Pinchflat-ngx, Tailscale, and SOPS |
 | `simple-vm` | `minimal` | — | `hosts/simple-vm/` | `cyberfighter@simple-vm` | yes (system only) | generic VM/server target with SSH, Docker, Tailscale, and SOPS |
 | `vm-gameserver-nix` | `minimal` | — | `hosts/vm-gameserver-nix/` | `cyberfighter@vm-gameserver-nix` | yes | Astroneer game server with Ludusavi, Playit, Tailscale, and SOPS |
 | `ryzn-server` | `desktop` | `dev` | `hosts/ryzn-server/` | `cyberfighter@ryzn-server` | yes | RTX 5090 with a usually unattended monitor, auto-logging into a Plasma (Wayland) session to host Steam Remote Play, with Sunshine as an alternative Moonlight path that streams from a 4K HDMI dummy plug the session boots into, Steam Frame VR over its USB Wi-Fi dongle (latest kernel), and local inference (Ollama + the Hermes Agent gateway, Paperclip as the agent control plane), ComfyUI, Waydroid, Docker, Tailscale, SOPS, and Immich's GPU machine-learning server |
@@ -94,8 +94,8 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
 - Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`, `wine`,
   `helixnotes`
 - Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
-  `immich`, `frigate`, `github-runner`, `security`, `sops`, `proxmox`,
-  `autoReboot`
+  `immich`, `frigate`, `pinchflat`, `github-runner`, `security`, `sops`,
+  `proxmox`, `autoReboot`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
 - AI agents: `ai.hermes`, `ai.paperclip`
