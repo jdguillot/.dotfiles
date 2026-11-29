@@ -8,6 +8,7 @@ services:
     environment:
       TZ: "@TZ@"
       LOG_LEVEL: info
+      UMASK: "002"
       SECURE_SESSION_COOKIE: "true"
       DOWNLOAD_STAGING_PATH: /staging
 
