@@ -6,6 +6,11 @@
   hostMeta,
   ...
 }:
+let
+  # DankMaterialShell is a second Quickshell closure, so desktops only --
+  # and not ryzn-server, which runs Plasma alone.
+  withDank = hostMeta.profile == "desktop" && hostMeta.system.hostname != "ryzn-server";
+in
 {
   imports = [
     ../modules
@@ -72,9 +77,9 @@
       };
 
       # DankMaterialShell and the rest of the dank suite (dgop, dsearch,
-      # dcal). Desktops only — it is a second Quickshell closure.
+      # dcal).
       dank = {
-        enable = hostMeta.profile == "desktop";
+        enable = withDank;
         # QML modules DMS plugins need on the shell's import path.
         extraQtPackages = [ pkgs.kdePackages.qtwebsockets ];
         apps = {
@@ -86,11 +91,10 @@
       niri = {
         enable = true;
         style = "rounded"; # "minimal" | "rounded" | "showcase"
-        # Both shells on desktops, so the greeter offers both and
-        # `niri-shell <name>` can swap live; minimal hosts skip the second
-        # Quickshell closure.
+        # Both shells where DMS is installed, so the greeter offers both and
+        # `niri-shell <name>` can swap live.
         shells =
-          if hostMeta.profile == "desktop" then
+          if withDank then
             [
               "noctalia"
               "dank"
@@ -181,8 +185,7 @@
       for p in \
         "$HOME/.local/share/Steam/steamapps/common" \
         "$HOME/.local/share/Steam/steamapps/shadercache" \
-        "$HOME/.local/share/Steam/steamapps/downloading" \
-        "$HOME/Games/rsi-launcher/drive_c/Program Files/Roberts Space Industries/StarCitizen"; do
+        "$HOME/.local/share/Steam/steamapps/downloading"; do
         [ -d "$(dirname "$p")" ] || continue
         if [ ! -e "$p" ]; then
           run ${pkgs.btrfs-progs}/bin/btrfs subvolume create "$p"

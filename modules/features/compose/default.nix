@@ -181,11 +181,15 @@ in
         # instead of rebuilding every 30s forever.
         startLimitIntervalSec = 600;
         startLimitBurst = 5;
+        # docker already waits for the CDI generator, but a driver change
+        # restarts the generator without docker, so a GPU project restarted in
+        # the same switch would read the spec mid-rewrite unless ordered here.
         after = [
           "docker.service"
           "docker.socket"
         ]
-        ++ networkUnits;
+        ++ networkUnits
+        ++ lib.optional config.hardware.nvidia-container-toolkit.enable "nvidia-container-toolkit-cdi-generator.service";
         requires = [ "docker.service" ] ++ networkUnits;
         # Containers carry `restart: "no"`, so docker never starts a project
         # behind systemd's back -- ExecStartPre always wins the race to stage
