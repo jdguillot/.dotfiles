@@ -109,7 +109,7 @@ flake input rather than coming from nixpkgs.
 DMS's plugin manager clones plugins from GitHub into
 `~/.config/DankMaterialShell/plugins/<id>` and records the commits in
 `plugins.lock.json` — reproducible only for the machine that ran it. The
-plugin set is pinned in `npins/sources.json` instead and deployed by
+plugin set is pinned in `.tack/pins.toml` (group `dms`) instead and deployed by
 `home/modules/features/dank/plugins.nix`, which maps each pin onto
 upstream's `programs.dank-material-shell.plugins.<id>.src`. Home Manager
 then writes each `plugins/<id>` as a store symlink.
@@ -118,14 +118,17 @@ Attribute names in that module's catalog are the plugin's own `id` from its
 `plugin.json`, because DMS keys both the directory and the
 `plugin_settings.json` entry on it. Adding a plugin is two steps:
 
-```bash
-npins add github <owner> <repo> --branch <branch> --name dms-plugin-<name>
-# then add one catalog line in home/modules/features/dank/plugins.nix
+```toml
+# .tack/pins.toml, then `tack update dms-plugin-<name>` to lock it
+[inputs.dms.dms-plugin-<name>]
+url = "github:<owner>/<repo>/<branch>"
 ```
 
-`npins update dms-plugin-<name>` moves one forward; the GUI's own
-"update plugin" no longer applies, since the source is a read-only store
-path. `plugins.exclude` drops a catalog entry on a host, `plugins.extra`
+and one catalog line in `home/modules/features/dank/plugins.nix`.
+
+`tack update dms-plugin-<name>` moves one forward, `tack update dms` the
+set; the GUI's own "update plugin" no longer applies, since the source is a
+read-only store path. `plugins.exclude` drops a catalog entry on a host, `plugins.extra`
 adds one without touching the catalog.
 
 The first switch after this hands the paths over: any real directory (or

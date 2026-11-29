@@ -54,7 +54,7 @@ Useful aliases defined by the Home Manager shell module:
 - `ns` - system rebuild plus matching Home Manager switch
 - `hs` - Home Manager switch only
 - `nu` - `nix flake update`
-- `np` - `npins update` (all pins, or `np <name>` for one)
+- `np` - `tack update` (all pins, or `np <name|group>` for some)
 - `nb` - build for next boot plus Home Manager switch
 
 Each alias runs through the `cf-nix` wrapper, which banners every stage;

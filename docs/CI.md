@@ -16,7 +16,7 @@ running on the server.
 The runner's job PATH is nearly empty by design; anything a workflow calls
 has to be listed in `github-runner.extraPackages` on `ryzn-server`. Today
 that is `cachix`, `attic-client`, `findutils`, `git-crypt`, `gh`, `jq`,
-`markdownlint-cli`, `npins`, `opencode`, `mcp-nixos`, `curl`, `gawk`,
+`markdownlint-cli`, `tack`, `opencode`, `mcp-nixos`, `curl`, `gawk`,
 `diffutils`, `util-linux` and `deptui-agent`.
 
 Adding a tool there does nothing until `ryzn-server` is rebuilt, and even
@@ -242,7 +242,7 @@ Tuesdays at 11:00 UTC, or on manual dispatch. That is 04:00 Pacific now
 and 03:00 over the winter — GitHub cron takes no timezone, so the hour is
 fixed in UTC and the local time moves with DST. Dependabot cannot do this:
 `.github/dependabot.yml` only understands `github-actions`, so without this
-workflow `flake.lock` and `npins/sources.json` move only by hand. The
+workflow `flake.lock` and `.tack/pins.lock.json` move only by hand. The
 workflow also pulls in any `staging/*` branch that merges cleanly, so a
 week of staged work that is safe to take lands with the week's bump
 instead of waiting for its own pull request.
@@ -261,14 +261,17 @@ same branches, so it reproduces the same merge result before applying the
 bump and building.
 
 `.github/scripts/collect-upstream-signal.sh` walks every direct flake input
-and every npins pin and asks GitHub, per source, what landed since the
+and every tack pin and asks GitHub, per source, what landed since the
 currently pinned revision and which issues and pull requests were touched in
 that window. Direct inputs only: transitive nodes are pinned by their own
 flakes and move when the direct input moves, so holding one back means
 nothing. The tracked branch or tag comes from the lock's `original` field,
 never `locked` — half these inputs pin one (`nixos-25.11`, `legacy-v4`,
 `stable`, `v1.1.0`), and comparing those against `HEAD` would diff them
-against master.
+against master. A pin's branch is the last segment of its declared
+`github:owner/repo/<branch>` url in the lock's `$declared` map; a tag pin
+declares none and is compared against `HEAD`. Both locks record
+`lastModified`, which opens each source's issue window.
 
 #### Watched packages
 
@@ -414,7 +417,7 @@ behind without anything saying so. `.github/scripts/collect-container-signal.sh`
 closes that for every `image:` line in a tracked compose file under
 `modules/` or `hosts/`. Only those: a container a host runs outside this
 tree is not the repo's to move, and the images inside odysseus's pinned
-source tree move with that npins pin.
+source tree move with that tack pin.
 
 There is no list to maintain. The compose files are the inventory, and
 the rest is derived:
@@ -555,9 +558,9 @@ Then the job re-runs `.github/scripts/merge-staging.sh` against the same
 starting tree and the same branch list the scan job used, so it reproduces
 the same `staging/*` merge result before doing anything else (the scan
 job's working tree died with it). Then
-`.github/scripts/apply-updates.sh` runs `nix flake update` and `npins update`
-with an explicit name list, so a hold is a real hold — that input keeps its
-revision while everything around it moves. Inputs that `follows` nixpkgs
+`.github/scripts/apply-updates.sh` runs `nix flake update` with an explicit
+name list and `tack update --exclude=<held pins>`, so a hold is a real hold —
+that input keeps its revision while everything around it moves. Inputs that `follows` nixpkgs
 still move with nixpkgs; holding those back would mean holding nixpkgs.
 
 `.github/scripts/apply-container-updates.sh` then edits the pinned files
@@ -640,10 +643,12 @@ anything:
   thousands of packages in the bump still move.
 - **hold one input back**, via `.github/scripts/hold-input.sh <name>
   "<reason>"`, when the breakage is wider than one package — an input's
-  output that no longer evaluates on its own terms, an npins pin whose
+  output that no longer evaluates on its own terms, a tack pin whose
   source no longer builds, a toolchain change that fails several packages
-  at once. The script pins that one input to the revision `main` has and
-  replays the rest of the bump on top, so everything else still moves, and
+  at once. The script pins that one input to the revision `main` has —
+  a pin by copying main's entry back into `.tack/pins.lock.json`, a flake
+  input by restoring `flake.lock` and replaying the flake half of the bump —
+  so everything else still moves, and
   records the hold for the pull request body.
 
 The dividing question the prompt gives is whether the fix would edit a
@@ -664,7 +669,7 @@ it in, to look for a feature flag that drops the dependency
 The `problems.handlers` escape hatch the error suggests is the fallback,
 because it stops working once the package is deleted. Before it runs, the
 step writes `changed-inputs.txt` (`.github/scripts/changed-inputs.sh`):
-every root input and npins pin the bump moved, so the notes name what moved
+every root input and tack pin the bump moved, so the notes name what moved
 from the lock's root rather than from whichever `nixpkgs` node the agent
 found first.
 
@@ -886,14 +891,17 @@ secret is added, not after.
 
 ### How the bump has to be applied
 
-`apply-updates.sh` updates pins one at a time rather than handing `npins` the
-whole list. The vendored pins are a dozen strangers' repositories, and any one
-of them being unreachable would otherwise abandon the bump *after* flake.lock
-had already moved, leaving the tree half-updated. An unreachable pin keeps its
-current revision -- the same outcome as being held back -- and is named in the
-job summary. `GIT_HTTP_LOW_SPEED_*` is set so a stalled remote gives up in
-about thirty seconds instead of git's five-minute default; a slow but
-progressing fetch is left alone.
+`apply-updates.sh` hands tack the whole pin set in one `tack update`, minus
+the holds. The vendored pins are a dozen strangers' repositories, and tack
+keeps going past one it cannot reach: that pin keeps its current revision --
+the same outcome as being held back -- prints `<name>: FAILED:`, and is named
+in the job summary. Any other nonzero exit (a `pins.toml` tack cannot read)
+fails the bump. Names are never passed: `tack update <name>` moves a frozen
+pin, and the unnamed run is what leaves `b2-mcp` and `truenas-mcp` alone. tack
+resolves every pin through the GitHub API, so the step carries `GH_TOKEN`;
+tack does not read the token in `NIX_CONFIG`. `GIT_HTTP_LOW_SPEED_*` is set
+so a stalled git remote gives up in about thirty seconds instead of git's
+five-minute default; a slow but progressing fetch is left alone.
 
 `nix flake check` runs **last**, after every host and home has been built,
 not first. Evaluating a flake output can need a store path realised --
@@ -1062,7 +1070,7 @@ branch that changes this workflow does.
 
 Manual dispatch takes three inputs: `skip-scan` bumps everything without the
 triage pass, `fix-timeout-minutes` changes the fix agent's budget, and `hold`
-takes a space-separated list of sources — flake inputs, npins pins or
+takes a space-separated list of sources — flake inputs, tack pins or
 watched containers — to hold regardless of what the triage says.
 
 ## `docs-refresh.yml` — the weekly docs refresh

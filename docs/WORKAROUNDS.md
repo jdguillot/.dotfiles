@@ -9,7 +9,7 @@ upstream event ends it, and what removing it takes. The weekly bump
 upstream and retires the ones it can; the rest it keeps reporting until a
 person deletes them.
 
-Held *inputs* are a different mechanism. A flake input or npins pin that
+Held *inputs* are a different mechanism. A flake input or tack pin that
 cannot move this week is a hold, kept in the hold ledger by the weekly
 workflow itself. The register is for code: something written into this
 repository, or done to a host, that would not exist if upstream were fixed.
@@ -161,6 +161,12 @@ to the previous lock changes nothing on the machine, and a package with
 state — a database, a profile directory — is never started on an older
 version than the one that wrote that state. `nixpkgs-stable` is not an
 anchor for the same reason: its version may be older than what runs.
+
+The one exception is a *forward* pin: a stateless tool the tree needs a
+newer release of than the lock carries, taken from a later nixpkgs
+revision (`tack-2-forward-pin` is one). It has no state for an older
+version to have written, and its probe is `package` with `input =
+"nixpkgs"`, so it retires itself once the lock catches up.
 
 `.github/scripts/pin-package.sh <attr> "<reason>" [<url>]` writes the
 entry: it reads the revision and narHash of the root's `nixpkgs` input from

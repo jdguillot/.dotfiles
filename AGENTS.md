@@ -33,19 +33,22 @@ instead of guessing, and keep them current (see "Documentation"):
 - Home Manager only: `home-manager switch --flake .#<user>@<hostname>`
 - Interactive-shell aliases exist for the human workflow: `ns`
   (system + home), `hs` (home only), `nb` (boot + home), `nu` (flake
-  update), `np` (npins update). Agents should use the full commands
+  update), `np` (tack update). Agents should use the full commands
   above.
 - Build one host without activating (good pre-flight check):
   `nix build .#nixosConfigurations.<hostname>.config.system.build.toplevel`
 - Hostnames and users are centralized in `hosts/default.nix`; the flake
   outputs list every valid `<hostname>` and `<user>@<hostname>` target.
 - Two lockfiles: `flake.lock` pins flake inputs (nixpkgs, home-manager,
-  …); `npins/sources.json` pins vendored third-party sources (skill
-  repos, pinned app trees) — update those with `npins update <name>`,
-  never by hand-editing revs. New pins: `npins add github <owner> <repo>
-  --branch <br>`, or declare by hand in `sources.json` (spec fields
-  only, `null` revision/url/hash) and run `npins update <name>` to
-  resolve. See `docs/RECOMMENDATIONS.md`.
+  …); `.tack/pins.toml` declares vendored third-party sources (skill
+  repos, DMS plugins, pinned app trees), locked in `.tack/pins.lock.json`
+  — update with `tack update <name|group>`, never by hand-editing the
+  lock. New pins: `tack add <name> github:<owner>/<repo>/<branch>`, or
+  two lines (`[inputs.<group>.<name>]` + `url`) in `pins.toml` followed
+  by `tack update <name>`. Nix reads them as `(import ./.tack).<name>`
+  (a store path; tag/version under `._meta.<name>`). tack calls the
+  GitHub API per pin, so set `GH_TOKEN` or `TACK_NIX_CONF_TOKENS=1`. See
+  `docs/RECOMMENDATIONS.md`.
 
 ### Build on hosts with horsepower
 

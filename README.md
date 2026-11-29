@@ -25,7 +25,7 @@ Use the README for the quick map, then jump into the focused docs:
   `deploy-rs`, and `nixos-anywhere`
 - [`docs/SOPS.md`](docs/SOPS.md) - system, home, and SSH-host secret workflows
 - [`docs/CI.md`](docs/CI.md) - the self-hosted GitHub Actions workflows:
-  build and cache, and the weekly bump of flake inputs, npins pins and
+  build and cache, and the weekly bump of flake inputs, tack pins and
   the pinned container images
 - [`docs/RECOMMENDATIONS.md`](docs/RECOMMENDATIONS.md) - repo
   recommendations and why they are worth following
@@ -216,12 +216,16 @@ Update flake inputs:
 nix flake update
 ```
 
-Vendored third-party sources (agent skill repos, pinned app trees) are
-locked separately in `npins/sources.json`; update them with:
+Vendored third-party sources (agent skill repos, DMS plugins, pinned app
+trees) are declared in `.tack/pins.toml` and locked in
+`.tack/pins.lock.json` by [tack](https://github.com/manic-systems/tack);
+from `.tack/` or below:
 
 ```bash
-npins update            # all pins
-npins update <name>     # one pin, e.g. npins update odysseus
+tack look -v            # what is waiting upstream, commit by commit
+tack update             # all pins (frozen ones stay put)
+tack update <name>      # one pin or group, e.g. tack update odysseus / dms
+tack undo               # step back through tack's own edit history
 ```
 
 Useful aliases from the Home Manager shell module:
@@ -229,7 +233,7 @@ Useful aliases from the Home Manager shell module:
 - `ns` - rebuild system and the matching Home Manager target
 - `hs` - switch Home Manager only
 - `nu` - update flake inputs
-- `np` - update npins pins (all, or `np <name>` for one)
+- `np` - update tack pins (all, or `np <name|group>` for some)
 - `nb` - build for next boot and switch Home Manager
 
 All five run through the `cf-nix` wrapper, which prints a banner at the top
