@@ -188,11 +188,11 @@ in
       type = lib.types.path;
       # `dev` is upstream's default branch, where fixes land first; `main`
       # lags it by months (it shipped a broken mcp dep for six weeks, issue
-      # #6209). npins tracks dev but only moves on an explicit
-      # `npins update odysseus` -- on bump, re-check which patches upstream
+      # #6209). tack tracks dev but only moves on an explicit
+      # `tack update odysseus` -- on bump, re-check which patches upstream
       # has made redundant.
-      default = (import ../../../../npins).odysseus;
-      defaultText = lib.literalExpression "(import ../../../../npins).odysseus";
+      default = (import ../../../../.tack).odysseus;
+      defaultText = lib.literalExpression "(import ../../../../.tack).odysseus";
       description = ''
         Source tree holding docker-compose.yml and the Dockerfile. The image is
         built from this on first start, so a bump means a rebuild of the image,

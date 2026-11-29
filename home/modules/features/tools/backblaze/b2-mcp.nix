@@ -1,17 +1,18 @@
 # Backblaze's official B2 MCP server (backblaze-labs/b2-mcp), built from the
 # release tag. The pin is frozen: a bump also needs the pnpmDeps hash
-# refreshed, so `npins unfreeze b2-mcp && npins update b2-mcp`, then fix the hash.
+# refreshed, so `tack update b2-mcp` (it stays frozen), then fix the hash.
 { pkgs }:
 
 let
-  src = (import ../../../../../npins).b2-mcp;
+  pins = import ../../../../../.tack;
+  src = pins.b2-mcp;
   pnpm = pkgs.pnpm_11;
   # engines: ^22.22.2 || ^24 || ^26
   nodejs = pkgs.nodejs_22;
 in
 pkgs.stdenv.mkDerivation (finalAttrs: {
   pname = "b2-mcp";
-  version = pkgs.lib.removePrefix "v" src.version;
+  inherit (pins._meta.b2-mcp) version;
   inherit src;
 
   nativeBuildInputs = [

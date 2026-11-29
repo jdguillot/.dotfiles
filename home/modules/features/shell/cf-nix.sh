@@ -52,7 +52,7 @@ Usage: cf-nix <command> [args...]
   boot     nixos-rebuild boot, then home-manager switch     (alias: nb)
   home     home-manager switch only                         (alias: hs)
   update   nix flake update                                 (alias: nu)
-  pins     npins update [name...]                           (alias: np)
+  pins     tack update [name|group...]                      (alias: np)
 
 Extra args are forwarded to the underlying command(s). The flake lives at
 $CF_DOTFILES (default ~/.dotfiles).
@@ -80,9 +80,11 @@ case "${1:-}" in
     ;;
   pins)
     shift
-    banner 176 "⚓" "npins update" \
-      "${*:-all pins} · $dotfiles/npins/sources.json · $(date +%T)"
-    npins -d "$dotfiles/npins" update "$@"
+    banner 176 "⚓" "tack update" \
+      "${*:-all pins} · $dotfiles/.tack/pins.lock.json · $(date +%T)"
+    # nix.conf's access-tokens (the sops PAT) lifts GitHub's anonymous limit.
+    TACK_DIR="$dotfiles/.tack" TACK_NIX_CONF_TOKENS="${TACK_NIX_CONF_TOKENS:-1}" \
+      tack update "$@"
     ;;
   -h | --help | help)
     usage

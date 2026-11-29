@@ -64,7 +64,7 @@ let
     github-copilot-cli
     copilot-language-server
     deploy-rs
-    npins
+    tack
     # Bare `mcp-nixos` must resolve for per-project MCP configs
     # (.mcp.json / opencode.json) that scope it to nix-heavy repos.
     mcp-nixos

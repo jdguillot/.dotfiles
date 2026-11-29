@@ -8,9 +8,9 @@
 let
   cfg = config.cyberfighter.features.tools.skills;
 
-  # Skill repos are pinned in npins/sources.json, not flake.lock; update
-  # with `npins update <name>` from the repo root.
-  sources = import ../../../../../npins;
+  # Skill repos are pinned in .tack/pins.toml (group `skills`), not
+  # flake.lock; update with `tack update <name>` or `tack update skills`.
+  sources = import ../../../../../.tack;
 
   anthropicSkills = sources.anthropic-skills;
   autoskillsRegistry = "${sources.autoskills}/packages/autoskills/skills-registry";

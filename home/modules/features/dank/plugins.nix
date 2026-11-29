@@ -9,9 +9,9 @@ let
   cfg = config.cyberfighter.features.dank;
   plugins = cfg.plugins;
 
-  # Plugin repos are pinned in npins/sources.json, not flake.lock; move one
-  # forward with `npins update <name>` from the repo root.
-  sources = import ../../../../npins;
+  # Plugin repos are pinned in .tack/pins.toml (group `dms`), not flake.lock;
+  # move one forward with `tack update <name>`, or all with `tack update dms`.
+  sources = import ../../../../.tack;
   dmsPlugins = sources.dms-plugins;
 
   # Attribute names are the plugin's own `id` from its plugin.json. DMS keys

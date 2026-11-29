@@ -133,7 +133,7 @@ in
           ns = "cf-nix switch";
           hs = "cf-nix home";
           nu = "cf-nix update";
-          # `np` updates all pins, `np <name>` just one.
+          # `np` updates all pins, `np <name|group>` just those.
           np = "cf-nix pins";
           nb = "cf-nix boot";
 

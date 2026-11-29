@@ -1,10 +1,11 @@
 # TrueNAS's own MCP server (truenas/truenas-mcp), built from the release tag.
 # The pin is frozen: a bump also needs vendorHash refreshed, so
-# `npins unfreeze truenas-mcp && npins update truenas-mcp`, then fix the hash.
+# `tack update truenas-mcp` (it stays frozen), then fix the hash.
 { pkgs }:
 
 let
-  src = (import ../../../../../npins).truenas-mcp;
+  pins = import ../../../../../.tack;
+  src = pins.truenas-mcp;
   # Retiring the workaround leaves `pkgs.buildGoModule;`.
   buildGoModule =
     pkgs.buildGoModule
@@ -24,7 +25,7 @@ let
 in
 buildGoModule (finalAttrs: {
   pname = "truenas-mcp";
-  version = pkgs.lib.removePrefix "v" src.version;
+  inherit (pins._meta.truenas-mcp) version;
   inherit src;
 
   vendorHash = "sha256-RCcyGLepRB1YMTb6hvAyskYTzHrKlwqjRdnRLfdydls=";

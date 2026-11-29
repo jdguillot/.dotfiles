@@ -7,9 +7,9 @@
 
 let
   cfg = config.cyberfighter.features.tools.tmux;
-  sources = import ../../../../../npins;
+  sources = import ../../../../../.tack;
   tmux-sessionx = pkgs.tmuxPlugins.tmux-sessionx.overrideAttrs (_: {
-    # Pinned in npins/sources.json; bump with `npins update tmux-sessionx`.
+    # Pinned in .tack/pins.toml; bump with `tack update tmux-sessionx`.
     src = sources.tmux-sessionx;
     # New version uses $CURRENT_DIR/$SCRIPTS_DIR dynamically; old nixpkgs
     # postPatch substitutions no longer match and must be cleared.

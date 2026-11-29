@@ -1,0 +1,83 @@
+# Vendored third-party sources: skill repos, plugin trees, app sources.
+# Flake inputs (anything that shapes evaluation) stay in flake.nix/flake.lock.
+# Edit by hand or with `tack add`/`tack rm`; `tack update <name|group>` relocks.
+
+[tack]
+type = "fetch"
+
+# Agent skill repos, read by home/modules/features/tools/skills and ci/.
+[inputs.skills.anthropic-skills]
+url = "github:anthropics/skills/main"
+
+[inputs.skills.autoskills]
+url = "github:midudev/autoskills/main"
+
+[inputs.skills.claude-code-extensions]
+url = "github:nodnarbnitram/claude-code-extensions/main"
+
+[inputs.skills.hyperskills]
+url = "github:hyperb1iss/hyperskills/main"
+
+[inputs.skills.mattpocock-skills]
+url = "github:mattpocock/skills/main"
+
+[inputs.skills.nix-skills]
+url = "github:nhooey/nix-skills/master"
+
+[inputs.skills.nixos-management-skill]
+url = "github:michalzubkowicz/nixos-management-skill/main"
+
+# DankMaterialShell plugins, deployed by home/modules/features/dank/plugins.nix.
+[inputs.dms.dms-plugins]
+url = "github:AvengeMedia/dms-plugins/master"
+
+[inputs.dms.dms-plugin-dankscale]
+url = "github:dwright134/dms-dankscale/main"
+
+[inputs.dms.dms-plugin-developer-utilities]
+url = "github:xxyangyoulin/dms-plugin-developer-utilities/master"
+
+[inputs.dms.dms-plugin-gaze-auth]
+url = "github:arqueon/dms-gaze-auth/main"
+
+[inputs.dms.dms-plugin-hass]
+url = "github:xxyangyoulin/dms-plugin-hass/master"
+
+[inputs.dms.dms-plugin-nix-monitor]
+url = "github:antonjah/nix-monitor/master"
+
+[inputs.dms.dms-plugin-nix-package-runner]
+url = "github:iahccc/NixPackageRunner/main"
+
+[inputs.dms.dms-plugin-quick-capture]
+url = "github:hthienloc/dms-quick-capture/main"
+
+[inputs.dms.dms-plugin-tailscale]
+url = "github:cglavin50/dms-tailscale/main"
+
+[inputs.dms.dms-plugin-typing-sounds]
+url = "github:hthienloc/dms-typing-sounds/main"
+
+# App sources built or run by modules.
+[inputs.astrotuxlauncher]
+url = "github:JoeJoeTV/AstroTuxLauncher"
+tag = "{version}"
+
+# `dev` is upstream's default branch; `main` lags it by months.
+[inputs.odysseus]
+url = "github:odysseus-dev/odysseus/dev"
+
+[inputs.tmux-sessionx]
+url = "github:omerxx/tmux-sessionx/main"
+
+# Frozen: each bump also needs the derivation's dependency hash refreshed
+# (pnpmDeps / vendorHash), so they move only on `tack update <name>`.
+[inputs.b2-mcp]
+url = "github:backblaze-labs/b2-mcp"
+tag = "v{version}"
+frozen = true
+
+[inputs.truenas-mcp]
+url = "github:truenas/truenas-mcp"
+tag = "v{version}"
+frozen = true

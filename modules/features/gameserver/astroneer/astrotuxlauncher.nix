@@ -3,9 +3,10 @@
 { pkgs }:
 
 let
-  # Release pinned in npins/sources.json; bump with `npins update astrotuxlauncher`.
-  src = (import ../../../../npins).astrotuxlauncher;
-  version = src.version;
+  # Release pinned in .tack/pins.toml; bump with `tack update astrotuxlauncher`.
+  pins = import ../../../../.tack;
+  src = pins.astrotuxlauncher;
+  inherit (pins._meta.astrotuxlauncher) version;
 
   # pansi is not in nixpkgs; build from PyPI
   pansi = pkgs.python3Packages.buildPythonPackage rec {

@@ -160,7 +160,7 @@
           pkgs.gh
           pkgs.jq
           pkgs.markdownlint-cli
-          pkgs.npins
+          pkgs.tack
           pkgs.opencode
           pkgs.mcp-nixos
           pkgs.curl

@@ -169,4 +169,44 @@
     '';
   };
   # END WORKAROUND(immich-ml-openvino-v3-4-2)
+
+  # WORKAROUND(tack-2-forward-pin)
+  tack-2-forward-pin = {
+    title = "tack taken from a newer nixpkgs (2.0.0); the locked nixpkgs ships 1.0.1";
+    added = "2026-11-29";
+    hosts = [ ];
+    problem = ''
+      .tack/pins.toml uses `tag` and `frozen`, which tack 1.0.1 does not
+      know: it would relock the release pins (astrotuxlauncher, b2-mcp,
+      truenas-mcp) as plain branch heads and drop their holds. nixpkgs
+      reached 2.0.0 after the lock's revision, so every host and the CI
+      runner on ryzn-server would still run 1.0.1.
+    '';
+    workaround = ''
+      The `pin` below takes `tack` from nixpkgs-unstable d9479961 (2.0.0).
+      Unlike a hold, this pins forward, past main's lock: safe here because
+      tack is a stateless CLI with no on-disk state an older version wrote.
+    '';
+    files = [ ];
+    pin = {
+      attr = "tack";
+      rev = "d9479961b0aad699cf4ab2f6b5b4d8751dabeaea";
+      narHash = "sha256-HunDlGCH5bjca3BHwRWYAEysLtHazGhqteeKXWH04Pk=";
+      version = "2.0.0";
+    };
+    upstream = { };
+    resolved = {
+      kind = "package";
+      attr = "tack";
+      minVersion = "2.0.0";
+      input = "nixpkgs";
+    };
+    retire = "auto";
+    removal = ''
+      Delete this entry; the overlay loses the attribute and `pkgs.tack`
+      comes from the locked nixpkgs again. Check `tack --version` on
+      ryzn-server after its next deploy.
+    '';
+  };
+  # END WORKAROUND(tack-2-forward-pin)
 }

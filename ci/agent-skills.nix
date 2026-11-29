@@ -5,7 +5,7 @@
 # to bear on reading a Nix failure and adapting a module to it.
 { pkgs }:
 let
-  sources = import ../npins;
+  sources = import ../.tack;
   clamp = import ../lib/clamp-skill-description.nix { inherit pkgs; };
 
   skills = {
