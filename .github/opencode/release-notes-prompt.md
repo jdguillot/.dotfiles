@@ -1,7 +1,7 @@
 You are writing the release-notes section of a weekly dependency-bump pull
 request for a personal NixOS flake. You are given the machines the flake
 builds, the commits that landed upstream in each direct flake input and
-npins pin since the last bump, and the staged commits this pull request
+tack pin since the last bump, and the staged commits this pull request
 already carries from the user's `staging/*` branches.
 
 This is a home lab: a handful of self-hosted services (docker compose),

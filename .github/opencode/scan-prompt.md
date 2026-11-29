@@ -2,7 +2,7 @@ You are triaging a weekly dependency bump for a personal NixOS flake
 before it is applied. You are given:
 
 - the machines this flake builds
-- for every direct flake input and npins pin, the commits that landed
+- for every direct flake input and tack pin, the commits that landed
   upstream since the currently pinned revision plus the issues and pull
   requests touched in that window
 - the staged commits the user is working on in `staging/*` branches,

@@ -260,7 +260,7 @@ jobs:
         # finding out it is absent there means finding out after a build has
         # already failed, with the fix step silently skipped. curl is only
         # the ledger's advisory recommendation pass, which fails open.
-        run: .github/scripts/preflight.sh jq nix npins git gh opencode -- mcp-nixos curl
+        run: .github/scripts/preflight.sh jq nix tack git gh opencode -- mcp-nixos curl
 
       # Preflight proves opencode is installed; this proves it works: the fix
       # agent's config, the 27B and every tool, through to a reply. nixpkgs
@@ -379,6 +379,10 @@ jobs:
       # cost the week its nix bump.
       - name: Apply the bump
         id: apply
+        # tack resolves every pin through the GitHub API; anonymous, the
+        # bump runs into the 60-requests-an-hour limit partway through.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           .github/scripts/apply-updates.sh
           .github/scripts/apply-container-updates.sh
@@ -405,7 +409,7 @@ jobs:
       # This is the gate for opening a pull request at all.
       #
       # Diff against `origin/main` WITHOUT a second commit on purpose: that
-      # compares the working tree (with the uncommitted lock/npins changes)
+      # compares the working tree (with the uncommitted lock/pin changes)
       # to main. A `HEAD` comparison would miss a bump that is only in the
       # working tree and report a no-change week as one.
       - name: Determine whether the tree changed
@@ -510,7 +514,7 @@ jobs:
               echo "It left this in the tree, unverified:"
               echo
               echo '```diff'
-              git --no-pager diff -- . ':!flake.lock' ':!npins/sources.json' | head -200
+              git --no-pager diff -- . ':!flake.lock' ':!.tack/pins.lock.json' | head -200
               echo '```'
             } >> fix-notes.md
           fi

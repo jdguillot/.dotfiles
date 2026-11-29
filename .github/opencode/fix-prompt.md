@@ -1,5 +1,5 @@
 The weekly dependency bump has been applied to flake.lock and
-npins/sources.json in this working tree, and the repository no longer
+.tack/pins.lock.json in this working tree, and the repository no longer
 evaluates or builds. Your job is to get it building again, by one of three
 routes: adapt this repository to an upstream change, pin the one nixpkgs
 package that broke, or hold one input back. All three are real outcomes.
@@ -12,7 +12,7 @@ failed, in the form the build script uses:
 
 Then read AGENTS.md for how this repository is organised.
 
-`changed-inputs.txt` lists every root flake input and npins pin the bump
+`changed-inputs.txt` lists every root flake input and tack pin the bump
 moved, with old and new revisions. Take revisions and "what changed" from
 it, not from the failure or from `flake.lock` by hand: the lock has several
 nodes named like `nixpkgs`, and only the root's input is the one hosts use.
@@ -49,7 +49,7 @@ See "Pinning one package" below.
 
 **Upstream's, wider than one package — hold the input back.** The breakage
 is in an input's tree as a whole and no edit here is the right fix: an
-upstream flake output that no longer evaluates on its own terms, an npins
+upstream flake output that no longer evaluates on its own terms, a tack
 pin whose source no longer builds, a stdenv or toolchain change in nixpkgs
 that fails several unrelated packages at once. Hold the input and let the
 following run pick the real fix up.
@@ -127,10 +127,10 @@ Write the attribute, the version it is kept at and the upstream issue in
 
     .github/scripts/hold-input.sh <name> "<what is broken upstream>" [<issue or PR url>]
 
-`<name>` is the flake input or npins pin exactly as it appears in
+`<name>` is the flake input or tack pin exactly as it appears in
 `flake.lock`'s root inputs or in `upstream-signal/sources.json`. The script
-pins that one input back to the revision `main` has and replays the rest of
-the week's bump on top, so everything else still moves.
+pins that one input back to the revision `main` has while the rest of the
+week's bump still applies, so everything else still moves.
 
 Give the URL whenever you can find one — the upstream issue or pull request
 that reports or fixes what you hit. A ledger watches it week to week and
@@ -145,9 +145,9 @@ it separately and re-check in between — a hold that was not needed freezes a
 dependency for a week for no reason. Two broken packages in nixpkgs are two
 pins, not a hold.
 
-Do not edit flake.lock or npins/sources.json by hand. `hold-input.sh` is the
-only supported way to move them here, and a hand edit does not survive the
-replay.
+Do not edit flake.lock or .tack/pins.lock.json by hand. `hold-input.sh` is
+the only supported way to move them here, and a hand edit does not survive
+the replay.
 
 ## Working inside the budget
 

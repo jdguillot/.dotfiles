@@ -2,7 +2,7 @@
 # Upstream signal for the container images this repo pins: every `image:`
 # line in a tracked compose file under modules/ or hosts/. Nothing else. A
 # container a host runs outside this tree is not this repo's to move, and
-# the images inside odysseus's pinned source tree move when that npins pin
+# the images inside odysseus's pinned source tree move when that tack pin
 # does.
 #
 # collect-upstream-signal.sh watches what the lock files pin, and an image

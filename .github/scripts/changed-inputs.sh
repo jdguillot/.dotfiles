@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lists every root flake input and npins pin the working tree moved relative
+# Lists every root flake input and tack pin the working tree moved relative
 # to a base ref, one per line with short old -> new revisions. The fix agent
 # reads it so its notes name what moved instead of inferring it from the
 # failure, and so it never mistakes a transitive `nixpkgs` node for the root's.
@@ -17,9 +17,11 @@ jq -rn --argjson old "$(git show "$base:flake.lock")" --slurpfile new flake.lock
   | [at($old; $k), at($new; $k)] | select(.[0] != .[1])
   | "flake input \($k): \(.[0] // "added" | .[0:12]) -> \(.[1] // "removed" | .[0:12])"'
 
-if [ -f npins/sources.json ]; then
-  jq -rn --argjson old "$(git show "$base:npins/sources.json" 2>/dev/null || echo '{"pins":{}}')" \
-         --slurpfile new npins/sources.json '
-    $new[0].pins | to_entries[] | select(.value.revision != ($old.pins[.key].revision // null))
-    | "npins \(.key): \($old.pins[.key].revision // "added" | .[0:12]) -> \(.value.revision // "?" | .[0:12])"'
+if [ -f .tack/pins.lock.json ]; then
+  jq -rn --argjson old "$(git show "$base:.tack/pins.lock.json" 2>/dev/null || echo '{}')" \
+         --slurpfile new .tack/pins.lock.json '
+    $new[0] | to_entries[] | select(.key | startswith("$") | not)
+    | select(.value.rev != ($old[.key].rev // null))
+    | "pin \(.key): \($old[.key].rev // "added" | .[0:12]) -> \(.value.rev // "?" | .[0:12])"
+      + (if .value.tag then " (\($old[.key].tag // "-") -> \(.value.tag))" else "" end)'
 fi

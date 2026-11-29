@@ -174,7 +174,7 @@ while IFS=$'\t' read -r hold_name symbol; do
   # when a configuration sets it, not when a document names it. Without the
   # scope, the example symbol in scan-prompt.md matches every hold that
   # cites it and the check silently passes everything.
-  git grep -qFI "$symbol" -- '*.nix' ':(exclude)npins' ':(exclude).github' && continue
+  git grep -qFI "$symbol" -- '*.nix' ':(exclude).tack' ':(exclude).github' && continue
   echo "scan: dropping hold on $hold_name: nothing in this tree references '$symbol'" >&2
   dropped=$(jq -c --arg n "$hold_name" '. + [$n]' <<<"$dropped")
 done < <(jq -r '.holds[] | select((.repo_symbol // "") != "") | "\(.name)\t\(.repo_symbol)"' "$verdict")

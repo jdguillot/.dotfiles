@@ -2,7 +2,7 @@
 # Upstream signal for a handful of nixpkgs *packages*, not inputs.
 #
 # collect-upstream-signal.sh watches the things this repo pins: flake inputs
-# and npins pins. A package inside nixpkgs is neither. nixpkgs moves
+# and tack pins. A package inside nixpkgs is neither. nixpkgs moves
 # thousands of commits a week, well past that script's noise cap, so a
 # `foo: 1.2.3 -> 1.2.4` commit is invisible in the digest and the issues on
 # the package's own tracker are never read at all -- they belong to a repo

@@ -118,7 +118,7 @@ fi
 # What the merges changed, as a file list for the reader and a bounded patch
 # for the model. The lock files are the bump's business and secrets/ is
 # ciphertext in this checkout; neither says anything about the staged work.
-staged_paths=(. ':(exclude)flake.lock' ':(exclude)npins/sources.json' ':(exclude)secrets')
+staged_paths=(. ':(exclude)flake.lock' ':(exclude).tack/pins.lock.json' ':(exclude)secrets')
 stat=""
 if [ ${#merged[@]} -gt 0 ]; then
   stat=$(git --no-pager diff --stat=100 "$base" HEAD -- "${staged_paths[@]}")

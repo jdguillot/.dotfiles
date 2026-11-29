@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the evidence the weekly update agent reasons over: for every direct
-# flake input and every npins pin, what landed upstream since the currently
+# flake input and every tack pin, what landed upstream since the currently
 # pinned revision, and what people are saying about it.
 #
 # Deterministic on purpose -- the model gets a bounded, pre-shaped digest
@@ -26,7 +26,7 @@ digest="$OUT_DIR/digest.md"
 
 # Direct inputs only. Transitive nodes are pinned by their own flakes and
 # move when the direct input moves, so holding one back means nothing.
-jq -n --slurpfile lock flake.lock --slurpfile pins npins/sources.json '
+jq -n --slurpfile lock flake.lock --slurpfile pins .tack/pins.lock.json '
   ($lock[0]) as $l
   | ($l.nodes[$l.root].inputs) as $direct
   | [ $direct | to_entries[]
@@ -41,11 +41,16 @@ jq -n --slurpfile lock flake.lock --slurpfile pins npins/sources.json '
       | { name: $name, kind: "flake", owner: $loc.owner, repo: $loc.repo,
           rev: $loc.rev, ref: ($orig.ref // "HEAD"),
           since: ($loc.lastModified | todate) } ]
-  + [ $pins[0].pins | to_entries[]
-      | select(.value.repository.type == "GitHub")
-      | { name: .key, kind: "npin", owner: .value.repository.owner,
-          repo: .value.repository.repo, rev: .value.revision,
-          ref: (.value.branch // "HEAD"), since: null } ]
+  # The branch a pin tracks is the third segment of its declared url; a
+  # tag pin declares none and is compared against HEAD, as before.
+  + [ $pins[0] as $p | $p | to_entries[]
+      | select(.key | startswith("$") | not)
+      | select(.value.type == "github")
+      | ($p["$declared"][.key] // "" | ltrimstr("github:") | split("?")[0] | split("/")) as $url
+      | { name: .key, kind: "pin", owner: .value.owner, repo: .value.repo,
+          rev: .value.rev,
+          ref: (if ($url | length) > 2 then $url[2:] | join("/") else "HEAD" end),
+          since: (.value.lastModified | todate) } ]
 ' > "$sources"
 
 echo "# Upstream signal since the currently pinned revisions" > "$digest"
@@ -54,14 +59,6 @@ echo "" >> "$digest"
 while read -r name kind owner repo rev ref since; do
   slug="$owner/$repo"
   echo "::group::$name ($slug)"
-
-  # npins records no timestamp, so the pinned commit's own date is the
-  # window start. A rev that upstream force-pushed away leaves it empty and
-  # the issue window falls back to 14 days.
-  if [ "$since" = "null" ]; then
-    since=$(gh api "repos/$slug/commits/$rev" --jq '.commit.committer.date' 2>/dev/null || true)
-    [ -n "$since" ] || since=$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)
-  fi
 
   cmp=$(gh api "repos/$slug/compare/$rev...$ref" 2>/dev/null || echo '{}')
   ahead=$(jq -r '.ahead_by // "?"' <<<"$cmp")
@@ -98,6 +95,6 @@ while read -r name kind owner repo rev ref since; do
   fi
 
   echo "::endgroup::"
-done < <(jq -r '.[] | [.name, .kind, .owner, .repo, .rev, .ref, (.since // "null")] | @tsv' "$sources")
+done < <(jq -r '.[] | [.name, .kind, .owner, .repo, .rev, .ref, .since] | @tsv' "$sources")
 
 echo "Collected $(jq 'length' "$sources") sources into $digest ($(wc -c < "$digest") bytes)."

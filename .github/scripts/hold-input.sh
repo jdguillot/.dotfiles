@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pins one flake input or npins pin back to the revision `main` has, and
+# Pins one flake input or tack pin back to the revision `main` has, and
 # replays the rest of the week's bump on top so everything else still moves.
 #
 # For the fix agent: when a bump breaks the build because upstream's own tree
@@ -33,15 +33,25 @@ late="${LATE_HOLDS:-late-holds.json}"
 # pipeline as failed -- so every name that *does* exist would look unknown.
 known=$(
   jq -r '.nodes[.root].inputs | keys[]' flake.lock
-  jq -r '.[] | select(.kind == "npin") | .name' "$sources"
+  jq -r '.[] | select(.kind == "pin") | .name' "$sources"
 )
 if ! grep -qxF "$name" <<<"$known"; then
-  echo "hold-input.sh: '$name' is not a flake input or an npins pin." >&2
+  echo "hold-input.sh: '$name' is not a flake input or a tack pin." >&2
   echo "Flake inputs:" >&2
   jq -r '.nodes[.root].inputs | keys | join(" ")' flake.lock >&2
   echo "Pins:" >&2
-  jq -r '[.[] | select(.kind == "npin") | .name] | join(" ")' "$sources" >&2
+  jq -r '[.[] | select(.kind == "pin") | .name] | join(" ")' "$sources" >&2
   exit 1
+fi
+
+is_pin=false
+if jq -e --arg n "$name" 'any(.[]; .kind == "pin" and .name == $n)' "$sources" >/dev/null; then
+  is_pin=true
+  main_lock=$(git show origin/main:.tack/pins.lock.json)
+  if ! jq -e --arg n "$name" 'has($n)' <<<"$main_lock" >/dev/null; then
+    echo "hold-input.sh: pin '$name' is new since main; there is nothing to hold it back to." >&2
+    exit 1
+  fi
 fi
 
 if jq -e --arg n "$name" 'any(.holds[]; .name == $n)' "$verdict" >/dev/null; then
@@ -62,15 +72,23 @@ jq --arg n "$name" --arg r "$reason" --arg t "$tracking" \
   '. += [{ name: $n, reason: $r, tracking: $t }]' "$late" > "$late.new"
 mv "$late.new" "$late"
 
-# Back to the pre-bump lock files, then replay: `nix flake update` takes an
-# explicit name list, so the held input keeps main's revision while every
-# other input moves. Only these two paths are restored -- any repository edit
-# already in the tree is left alone.
-git checkout origin/main -- flake.lock npins/sources.json
+if [ "$is_pin" = true ]; then
+  # A pin's lock entry stands alone, so main's goes back in place and nothing
+  # is replayed or refetched: tack needs GH_TOKEN for its API calls, and the
+  # fix step carries the token only in NIX_CONFIG, which tack does not read.
+  jq --argjson main "$main_lock" --arg n "$name" '.[$n] = $main[$n]' \
+    .tack/pins.lock.json > .tack/pins.lock.json.new
+  mv .tack/pins.lock.json.new .tack/pins.lock.json
+else
+  # Back to main's flake.lock, then replay: `nix flake update` takes an
+  # explicit name list, so the held input keeps main's revision while every
+  # other input moves. Pins stay as the bump left them.
+  git checkout origin/main -- flake.lock
 
-echo "::group::replaying the bump without $name"
-.github/scripts/apply-updates.sh
-echo "::endgroup::"
+  echo "::group::replaying the flake bump without $name"
+  SKIP_PINS=1 .github/scripts/apply-updates.sh
+  echo "::endgroup::"
+fi
 
 echo "::warning::held $name at main's revision: $reason"
 {
@@ -78,5 +96,5 @@ echo "::warning::held $name at main's revision: $reason"
   echo ""
   echo "\`$name\` &mdash; $reason"
   echo ""
-  echo "The rest of the week's bump was replayed on top."
+  echo "The rest of the week's bump still applies."
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"

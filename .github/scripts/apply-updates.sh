@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies the week's bump: every direct flake input and every npins pin
+# Applies the week's bump: every direct flake input and every tack pin
 # except the ones the scan held back.
 #
 # Both tools take an explicit name list, so a hold is a real hold -- the
@@ -28,10 +28,11 @@ mapfile -t flake_inputs < <(
   jq -r --argjson h "$(jq '[.holds[].name]' "$verdict")" \
     '.nodes[.root].inputs | keys[] | select(. as $n | $h | index($n) | not)' flake.lock
 )
-mapfile -t pins < <(
+mapfile -t held_pins < <(
   jq -r --argjson h "$(jq '[.holds[].name]' "$verdict")" \
-    '[.[] | select(.kind == "npin") | .name][] | select(. as $n | $h | index($n) | not)' "$sources"
+    '[.[] | select(.kind == "pin") | .name][] | select(. as $n | $h | index($n))' "$sources"
 )
+pin_count=$(jq '[.[] | select(.kind == "pin")] | length' "$sources")
 
 if [ ${#flake_inputs[@]} -gt 0 ]; then
   echo "::group::nix flake update (${#flake_inputs[@]} inputs)"
@@ -41,20 +42,31 @@ else
   echo "every flake input was held back"
 fi
 
-# One at a time, not one `npins update` over the list: the vendored pins are
-# a dozen strangers' repositories, and any one of them being unreachable
-# would otherwise abandon the whole bump -- with flake.lock already moved
-# above, so the tree is left half-updated. A pin that cannot be reached keeps
-# its current revision, which is the same outcome as holding it back.
-if [ ${#pins[@]} -gt 0 ]; then
-  echo "::group::npins update (${#pins[@]} pins)"
-  unreachable=()
-  for pin in "${pins[@]}"; do
-    if ! npins update "$pin"; then
-      unreachable+=("$pin")
-    fi
-  done
+# One `tack update` over every pin but the held ones. It keeps going past a
+# pin it cannot reach -- that pin keeps its revision and prints
+# `<name>: FAILED: ...` -- and skips frozen pins, which naming a pin would
+# move. Any other nonzero exit (a pins.toml it cannot read) fails the bump.
+# SKIP_PINS=1 is hold-input.sh replaying a flake hold over pins already moved.
+if [ "${SKIP_PINS:-0}" = 1 ]; then
+  echo "pins left as this run already moved them"
+elif [ "$pin_count" -gt "${#held_pins[@]}" ]; then
+  echo "::group::tack update (${#held_pins[@]} of $pin_count pins held)"
+  exclude=()
+  if [ ${#held_pins[@]} -gt 0 ]; then
+    exclude=("--exclude=$(IFS=,; echo "${held_pins[*]}")")
+  fi
+  log=$(mktemp)
+  status=0
+  tack update "${exclude[@]}" >"$log" || status=$?
+  cat "$log"
   echo "::endgroup::"
+
+  mapfile -t unreachable < <(sed -n 's/^\([^:[:space:]]*\): FAILED:.*/\1/p' "$log")
+  rm -f "$log"
+  if [ "$status" -ne 0 ] && [ ${#unreachable[@]} -eq 0 ]; then
+    echo "::error::tack update failed (exit $status) without naming a pin"
+    exit "$status"
+  fi
 
   if [ ${#unreachable[@]} -gt 0 ]; then
     {
@@ -73,4 +85,4 @@ else
   echo "every pin was held back"
 fi
 
-git --no-pager diff --stat -- flake.lock npins/sources.json
+git --no-pager diff --stat -- flake.lock .tack/pins.lock.json
