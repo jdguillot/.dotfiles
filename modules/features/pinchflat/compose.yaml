@@ -1,27 +1,14 @@
-# Pinchflat-ngx, a YouTube downloader. Placeholders are filled by the module;
-# traefik labels arrive as a rendered override file. Day-2 ops:
-# `pinchflat-compose`. Docs: https://github.com/TheBadFella/Pinchflat-NGX/wiki
-
 services:
   pinchflat:
-    # CalVer (YYYY.M.N): the derived pattern would freeze bumps at the new
-    # year. The SQLite build; `-postgres` tags are a different image.
     # bump: pattern=^[0-9]+\.[0-9]+\.[0-9]+$
     image: ghcr.io/thebadfella/pinchflat-ngx:2026.11.3
     container_name: pinchflat
-    # The systemd unit owns the lifecycle.
     restart: "no"
 
-    # BASIC_AUTH_USERNAME / BASIC_AUTH_PASSWORD.
-    env_file:
-      - /run/pinchflat/env
     environment:
       TZ: "@TZ@"
-      # Upstream defaults to debug.
       LOG_LEVEL: info
-      # Browsers reach it only through traefik's TLS.
       SECURE_SESSION_COOKIE: "true"
-      # Downloads complete on local disk, then move to /downloads as a set.
       DOWNLOAD_STAGING_PATH: /staging
 
     volumes:
@@ -44,6 +31,5 @@ services:
       - "@NETWORK@"
 
 networks:
-  # Traefik's network, created on boot by the docker module.
   "@NETWORK@":
     external: true

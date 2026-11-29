@@ -1,6 +1,3 @@
-# Pinchflat-ngx (YouTube downloader) as a compose project behind traefik.
-# SQLite stays on local disk; finished downloads move to `downloadsDir`.
-# Docs: https://github.com/TheBadFella/Pinchflat-NGX/wiki
 {
   config,
   lib,
@@ -12,6 +9,7 @@ let
   cfg = config.cyberfighter.features.pinchflat;
   traefikCfg = config.cyberfighter.features.traefik;
   sopsEnabled = config.cyberfighter.features.sops.enable or false;
+  loginEnabled = cfg.secrets.envSecret != null;
 
   runtimeEnv = "/run/pinchflat/env";
 
@@ -24,7 +22,13 @@ let
     NETWORK = traefikCfg.network;
   };
 
-  secretPath = lib.optionalString sopsEnabled config.sops.secrets.${cfg.secrets.envSecret}.path;
+  secretPath = lib.optionalString (
+    sopsEnabled && loginEnabled
+  ) config.sops.secrets.${cfg.secrets.envSecret}.path;
+
+  loginOverride = pkgs.writeText "pinchflat-login.yaml" (
+    builtins.toJSON { services.pinchflat.env_file = [ runtimeEnv ]; }
+  );
 
   prepare = pkgs.writeShellScript "pinchflat-prepare" ''
     set -euo pipefail
@@ -68,9 +72,14 @@ in
 
     secrets = {
       envSecret = lib.mkOption {
-        type = lib.types.str;
-        default = "pinchflat-env";
-        description = "SOPS key holding a dotenv with BASIC_AUTH_USERNAME and BASIC_AUTH_PASSWORD. Single-quote values containing `$`.";
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "pinchflat-env";
+        description = ''
+          SOPS key holding a dotenv with BASIC_AUTH_USERNAME and
+          BASIC_AUTH_PASSWORD; single-quote values containing `$`. Null: no
+          login, and anyone who reaches the route has full control.
+        '';
       };
 
       sopsFile = lib.mkOption {
@@ -88,12 +97,11 @@ in
         message = "cyberfighter.features.pinchflat needs cyberfighter.features.traefik.enable = true.";
       }
       {
-        assertion = sopsEnabled;
+        assertion = loginEnabled -> sopsEnabled;
         message = "cyberfighter.features.pinchflat: `secrets.envSecret` requires cyberfighter.features.sops.enable = true.";
       }
     ];
 
-    # `v`: a btrfs subvolume, for the snapshot.
     systemd.tmpfiles.rules = [
       "v ${cfg.stateDir} 0700 root root -"
       "d ${cfg.stagingDir} 0700 root root -"
@@ -101,7 +109,6 @@ in
 
     environment.etc."pinchflat/compose.yaml".source = composeYaml;
 
-    # Pinchflat carries its own login; basic auth here would clobber it.
     cyberfighter.features.traefik.routes.pinchflat = {
       host = cfg.publicHost;
       port = 8945;
@@ -114,20 +121,23 @@ in
       files = [
         "/etc/pinchflat/compose.yaml"
         "${traefikCfg.routeLabelFiles.pinchflat}"
-      ];
+      ]
+      ++ lib.optional loginEnabled "${loginOverride}";
       networks = [ traefikCfg.network ];
-      inherit prepare;
-      runtimeDirectory = "pinchflat";
+      prepare = lib.mkIf loginEnabled prepare;
+      runtimeDirectory = lib.mkIf loginEnabled "pinchflat";
       snapshot.dir = cfg.stateDir;
-      restartTriggers = [ composeYaml ];
+      restartTriggers = [ composeYaml ] ++ lib.optional loginEnabled loginOverride;
     };
 
     systemd.services.pinchflat.unitConfig.RequiresMountsFor = [ cfg.downloadsDir ];
 
-    sops.secrets.${cfg.secrets.envSecret} = {
-      mode = "0400";
-      restartUnits = [ "pinchflat.service" ];
-      sopsFile = lib.mkIf (cfg.secrets.sopsFile != null) cfg.secrets.sopsFile;
+    sops.secrets = lib.mkIf loginEnabled {
+      ${cfg.secrets.envSecret} = {
+        mode = "0400";
+        restartUnits = [ "pinchflat.service" ];
+        sopsFile = lib.mkIf (cfg.secrets.sopsFile != null) cfg.secrets.sopsFile;
+      };
     };
   };
 }

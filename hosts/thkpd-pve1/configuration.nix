@@ -193,8 +193,6 @@ in
         };
       };
 
-      # YouTube downloader. Needs the `pinchflat-env` sops secret and DNS for
-      # pinchflat.cyberfighter.space -> 192.168.101.39.
       pinchflat = {
         enable = true;
         publicHost = "pinchflat.cyberfighter.space";
@@ -253,7 +251,6 @@ in
       "/mnt/frigate/recordings" = nas "/mnt/Main/Data/cameras/recordings";
       "/mnt/frigate/clips" = nas "/mnt/Main/Data/cameras/clips";
 
-      # Pinchflat downloads; the container writes as root.
       "/mnt/media/downloads" = nas "/mnt/Main/Data/Shared/Media/Downloads";
     };
 
