@@ -69,6 +69,9 @@
           # them a resume kills UVM and Ollama silently degrades to CPU.
           # Sleep is also refused outright below.
           powerManagement = true;
+          # Newest of production/feature: 595 production has a Vulkan
+          # device-lost regression, and this box games and streams via Proton.
+          driverBranch = "latest";
         };
       };
 
