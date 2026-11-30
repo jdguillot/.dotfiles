@@ -21,32 +21,45 @@ A small but important detail: not everything is under `cyberfighter.features.*`.
 ```text
 modules/
 ├── core/
+│   ├── known-hosts/
+│   ├── nix-settings/
 │   ├── profiles/
 │   ├── system/
-│   ├── users/
-│   └── nix-settings/
+│   ├── traits/
+│   └── users/
 └── features/
     ├── 1password/
     ├── ai/
     │   ├── comfyui/
     │   ├── hermes/
+    │   ├── litellm/
     │   ├── odysseus/
-    │   └── ollama/
+    │   ├── ollama/
+    │   └── paperclip/
+    ├── attic/
+    ├── auto-reboot/
     ├── bluetooth/
     ├── cachix/
+    ├── cloudflared/
+    ├── compose/
+    ├── deptui-agent/
     ├── desktop/
     ├── docker/
     ├── filesystems/
     ├── flatpak/
     ├── fonts/
+    ├── frigate/
     ├── gameserver/
     ├── gaming/
     ├── gaze/
+    ├── github-runner/
     ├── graphics/
     ├── helixnotes/
+    ├── immich/
     ├── kdeconnect/
     ├── networking/
     ├── packages/
+    ├── pinchflat/
     ├── printing/
     ├── proxmox/
     ├── searxng/
@@ -282,6 +295,7 @@ Example:
 | `docker` | `enable`, `rootless`, `enableOnBoot`, `networks` | Docker engine plus optional named bridge networks | <https://mynixos.com/search?q=virtualisation.docker.enable> |
 | `compose` | `projects.<name>` (`files`, `networks`, `envFile`, `prepare`, `runtimeDirectory`, `timeout`, `extraUpFlags`, `restartTriggers`, `snapshot.{dir,days}`) | shared scaffolding for compose projects as boot-time systemd oneshots — owns the unit ordering/lifecycle invariants and a `<name>-compose` day-2 wrapper; traefik, litellm, comfyui, immich, odysseus, and paperclip declare their projects through it. With `snapshot.dir` set, a read-only btrfs snapshot of that directory is taken before every start (after `down`, so the data is quiescent) and kept `snapshot.days` days beside it in `<dir>.snapshots`: the manual rollback for an image bump whose migration went wrong (see [Immich](#immich-immich), "Rollback"); the directory has to be a subvolume (`v` tmpfiles rule), and elsewhere the step only logs. systemd owns project lifecycle end to end: containers carry `restart: "no"` so docker never restores a project at boot behind the unit's back (which would race `ExecStartPre` and start containers before secrets are staged), and `PartOf=docker.service` brings projects back with the daemon since `Requires=` propagates stop but not restart. With the NVIDIA container toolkit enabled, every project also orders after `nvidia-container-toolkit-cdi-generator.service`: a driver change restarts the generator but not docker, and a GPU project restarted in the same switch would otherwise fail with `unresolvable CDI devices` while the spec is rewritten. Units retry on failure (`on-failure`, 30s, bounded by a 5-in-600s start limit): a project that builds or pulls needs a registry, and no ordering edge expresses “the internet is up”. Trade-off of `restart: "no"`: nothing restarts a container that crashes while the unit sits `active` — docker's policy used to cover that, and now does not | <https://docs.docker.com/compose/> |
 | `traefik` | `enable`, `dnsDomain`, `email`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dnsResolvers`, `rateLimit`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
+| `cloudflared` | `enable`, `secrets.token`, `tokenFile`, `package` | remotely-managed Cloudflare Tunnel connector: an outbound-only unit (no published ports) that connects to the edge with the tunnel token from the Zero Trust dashboard, where hostnames and origin rules live. Upstream's `services.cloudflared` only supports legacy locally-managed tunnels, so this declares its own `cloudflared-tunnel` unit (`DynamicUser`, hardened) reading the token via `LoadCredential`. `secrets.token` (default `cloudflared-tunnel-token`) names the sops secret holding the token blob and the module declares it; `tokenFile` is the escape hatch that bypasses the sops declaration | <https://github.com/cloudflare/cloudflared> |
 | `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `openFirewall`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
 | `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `stateDir`, `storageTemplate`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,modelTtl,ocr,local.{enable,device,memory}}`, `memory.{server,database}`, `tailnetService.{enable,name}`, `secrets.envSecret`, `mlServer.{enable,device,port,bind,allowedClients,memory,stateDir}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
 | `frigate` | `enable`, `configFile`, `stateDir`, `mediaDir`, `renderDevice`, `memory`, `shmSize`, `tls`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `coral.enable`, `secrets.{envSecret,sopsFile}` | NVR with object detection as a compose project whose only interface is a macvlan on the camera VLAN, so the router, not this host, decides who reaches it (traefik included, via a `url` route to the authenticated port 8971); `config.yml` is a host-local seed copied in once, then owned by Frigate; see [Frigate](#frigate-frigate) below | <https://docs.frigate.video/> |
@@ -567,6 +581,7 @@ N copies of the weights resident on one GPU.
 | --- | --- | --- | --- |
 | `ai.ollama` | `enable`, `acceleration`, `modelsDir`, `models`, `syncModels`, `host`, `port`, `exposeToContainers`, `keepAlive`, `maxLoadedModels`, `numParallel`, `flashAttention`, `kvCacheType`, `groupMembers`, `environmentVariables` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
 | `ai.hermes` | `enable`, `configFile`, `model`, `settings`, `mcpServers`, `stateDir`, `workingDirectory`, `addToSystemPackages`, `extraPackages`, `environment`, `extraEnvironmentFiles`, `secrets.envSecret`, `secrets.sopsFile`, `apiServer.*`, `backend.*`, `container.*` | wraps `hermes-agent.nixosModules.default`; runs the Hermes gateway as a system service for a service-driven agent; a person's own agent uses the Home Manager `hermes` module | <https://hermes-agent.nousresearch.com/docs/getting-started/nix-setup> |
+| `ai.litellm` | `enable`, `configFile`, `publicHost`, `port`, `stateDir`, `bridgeName`, `secrets.envSecret`, `secrets.sopsFile` | team gateway in front of Ollama: per-user keys with model allowlists, rate limits and budgets, where only OpenAI-style routes reach Ollama. Compose project (LiteLLM + Postgres for the key DB, `stateDir`) behind a traefik route; `configFile` is a native `config.yaml` pointing `api_base` at `http://host.docker.internal:<port>`; `litellm-keys` manages keys (`generate`/`update`/`block`/…). The Postgres DB under `stateDir` (keys, spend logs, budgets) is the only state a rebuild cannot recreate; see `secrets.envSecret` for the key material (the salt key must never change once the DB exists) | <https://docs.litellm.ai/docs/proxy> |
 | `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `hermesGateway`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `package`, `listen`, `port`, `baseUrl`, `jsonApi`, `limiter`, `openFirewall`, `exposeToContainers`, `secretKeyFile`, `settings` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |

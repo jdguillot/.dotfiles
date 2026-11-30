@@ -5,7 +5,7 @@ machines, servers, and VMs. The repo is organized around a shared
 `cyberfighter.*` option namespace so hosts mostly declare intent and let
 modules handle the underlying NixOS or Home Manager settings.
 
-The flake follows `nixos-unstable`, keeps `nixos-25.11` available for
+The flake follows `nixos-unstable`, keeps `nixos-26.05` available for
 selected packages, and wires in shared tooling such as `sops-nix`,
 `disko`, `deploy-rs`, `nixos-wsl`, `vscode-server`, `niri`,
 `proxmox-nixos`, the dank desktop suite (`dms`, `dank-greeter`,
@@ -93,12 +93,12 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
   `kdeconnect`
 - Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`, `wine`,
   `helixnotes`
-- Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
-  `immich`, `frigate`, `pinchflat`, `github-runner`, `security`, `sops`,
-  `proxmox`, `autoReboot`
+- Services and infrastructure: `docker`, `compose`, `traefik`, `cloudflared`,
+  `attic`, `immich`, `frigate`, `pinchflat`, `github-runner`, `security`,
+  `sops`, `proxmox`, `autoReboot`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
-- AI agents: `ai.hermes`, `ai.paperclip`
+- AI agents: `ai.hermes`, `ai.litellm`, `ai.paperclip`
 
 Common host shape:
 
@@ -169,7 +169,7 @@ Common home shape:
       editor.lazyvim.enable = true;
       terminal.ghostty.enable = true;
       tools.tmux.enable = true;
-      tools.copilotMcp.enable = true;
+      tools.mcp.enable = true;
     };
   };
 }

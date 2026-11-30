@@ -271,7 +271,7 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
         tmux.enable = true;
         lazygit.enable = true;
         yazi.enable = true;
-        copilotMcp.enable = true;
+        mcp.enable = true;
       };
     };
   };
