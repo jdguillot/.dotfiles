@@ -18,9 +18,9 @@ This repo supports three common workflows:
 
 The flake currently exports:
 
-- `nixosConfigurations` for 8 hosts
+- `nixosConfigurations` for 7 hosts
 - `homeConfigurations` for 7 user@host targets
-- `deploy.nodes` for 4 remote targets
+- `deploy.nodes` for 5 remote targets
 - `checks` based on `deploy-rs.lib.<system>.deployChecks`
 
 Use `nix flake show` to inspect the current outputs:
