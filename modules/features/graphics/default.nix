@@ -35,12 +35,6 @@ in
         description = "Enable Nvidia power management";
       };
 
-      openDriver = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Use open source Nvidia kernel module";
-      };
-
       driverBranch = lib.mkOption {
         type = lib.types.str;
         default = "stable";
@@ -64,10 +58,6 @@ in
           the deprecated `driver: nvidia` / `count: all` form.
         '';
       };
-    };
-
-    amd = {
-      enable = lib.mkEnableOption "AMD drivers";
     };
   };
 
@@ -104,7 +94,7 @@ in
           modesetting.enable = true;
           powerManagement.enable = cfg.nvidia.powerManagement;
           powerManagement.finegrained = false;
-          open = cfg.nvidia.openDriver;
+          open = true;
           nvidiaSettings = true;
           package = config.boot.kernelPackages.nvidiaPackages.${cfg.nvidia.driverBranch};
         };
@@ -121,24 +111,6 @@ in
           inherit (cfg.nvidia.prime) intelBusId;
           inherit (cfg.nvidia.prime) nvidiaBusId;
         };
-      })
-
-      (lib.mkIf cfg.amd.enable {
-        boot.initrd.kernelModules = [ "amdgpu" ];
-
-        services.xserver = {
-          enable = true;
-          videoDrivers = [ "amdgpu" ];
-        };
-
-        hardware.graphics.extraPackages = with pkgs; [
-          rocmPackages.clr.icd
-        ];
-
-        environment.systemPackages = with pkgs; [
-          clinfo
-          amdgpu_top
-        ];
       })
     ]
   );
