@@ -18,7 +18,7 @@ let
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       wrapProgram $out/bin/agent-browser \
-        --set-default AGENT_BROWSER_EXECUTABLE_PATH ${lib.getExe cfg.browserPackage}
+        --set-default AGENT_BROWSER_EXECUTABLE_PATH ${lib.getExe pkgs.chromium}
     '';
   };
 in
@@ -27,13 +27,6 @@ in
     enable = lib.mkEnableOption "agent-browser CLI for AI-agent browser automation" // {
       default = config.cyberfighter.traits.dev;
       defaultText = lib.literalExpression "config.cyberfighter.traits.dev";
-    };
-
-    browserPackage = lib.mkOption {
-      type = lib.types.package;
-      default = pkgs.chromium;
-      defaultText = lib.literalExpression "pkgs.chromium";
-      description = "Browser driven by agent-browser over CDP.";
     };
   };
 
