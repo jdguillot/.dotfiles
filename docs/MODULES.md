@@ -241,7 +241,7 @@ Example:
 | `sound` | `enable` | PipeWire-based sound stack | <https://mynixos.com/search?q=services.pipewire.enable> |
 | `fonts` | `enable` | common programming and desktop font packages | <https://mynixos.com/search?q=fonts.packages> |
 | `gaze` | `enable`, `gui`, `irCamera`, `dmsLockScreen` | face authentication via the `gaze` flake input's upstream module (`gazed` daemon, PAM modules). Face-auths `sudo` and `polkit-1` by default with password fallback; `irCamera` (`usb:VID:PID`) enables hybrid RGB+IR capture; `dmsLockScreen` provides `/etc/pam.d/dankshell` for the DMS lock screen. Further tuning through `services.gaze.settings`; other PAM services opt in via `security.pam.services.<name>.gaze.enable`. Enroll with `gaze add-face`, check with `gaze doctor` | <https://gaze.gundulabs.com/guide/nixos.html> |
-| `bluetooth` | `enable`, `powerOnBoot`, `extraPackages` | Bluetooth stack and helper tools | <https://mynixos.com/search?q=hardware.bluetooth.enable> |
+| `bluetooth` | `enable`, `blueman` | Bluetooth stack and helper tools; `blueman` defaults off under niri, whose shells drive bluez themselves | <https://mynixos.com/search?q=hardware.bluetooth.enable> |
 
 ### Networking and access
 

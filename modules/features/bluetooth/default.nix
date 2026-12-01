@@ -12,12 +12,6 @@ in
   options.cyberfighter.features.bluetooth = {
     enable = lib.mkEnableOption "Bluetooth support";
 
-    powerOnBoot = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Power on Bluetooth controller on boot";
-    };
-
     blueman = lib.mkOption {
       type = lib.types.bool;
       default =
@@ -33,19 +27,12 @@ in
         installed either way, so bluetoothctl still works.
       '';
     };
-
-    extraPackages = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = [ ];
-      description = "Additional Bluetooth packages";
-      example = lib.literalExpression "[ pkgs.bluez-tools ]";
-    };
   };
 
   config = lib.mkIf cfg.enable {
     hardware.bluetooth = {
       enable = true;
-      inherit (cfg) powerOnBoot;
+      powerOnBoot = true;
       settings = {
         General = {
           Enable = "Source,Sink,Media,Socket";
@@ -56,12 +43,9 @@ in
 
     services.blueman.enable = lib.mkDefault cfg.blueman;
 
-    environment.systemPackages =
-      with pkgs;
-      [
-        bluez
-        bluez-tools
-      ]
-      ++ cfg.extraPackages;
+    environment.systemPackages = with pkgs; [
+      bluez
+      bluez-tools
+    ];
   };
 }
