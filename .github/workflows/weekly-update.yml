@@ -627,6 +627,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$UPDATE_BRANCH"
+          # Retirements and the agent edit Nix without a formatter, and CI's
+          # checks.formatting rejects the result; formatting cannot change
+          # what any host evaluates to, so the build above still stands.
+          nix fmt
           git add -A
           git commit -m "chore: weekly update"
           git push --force origin "$UPDATE_BRANCH"

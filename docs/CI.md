@@ -1018,7 +1018,10 @@ request, and the body says so if the push did not succeed.
 The branch is pushed from the **update** job, not the PR job, because the
 agent's fix lives in that working tree and only that job has it. A branch
 push is not a pull request, and it only happens once the tree is green
-*and* different from `main`. The PR job also requires the update job itself
+*and* different from `main`. It runs `nix fmt` just before the commit:
+a retired workaround leaves whatever line breaks its fence had, and the
+agent edits without a formatter, so the PR would otherwise fail the
+**formatting** job. The PR job also requires the update job itself
 to have succeeded: `green` is set before the push, so a rejected push would
 otherwise still reach it. It edits only an *open* pull request on the
 branch — `gh pr edit <branch>` also matches last week's merged one, and once
