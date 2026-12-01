@@ -368,7 +368,6 @@
         # and uses the control socket instead. Token-gated; a leaked token
         # can only trigger a poll of this already-watched repo.
         listen.enable = true;
-        openFirewall = true;
 
         # Two watches so a self-deploy never restarts the agent mid-run
         # (alphabetical order would put ryzn-server first); persisted state
@@ -425,6 +424,10 @@
   };
 
   services.openssh.settings.PermitRootLogin = "no";
+
+  # The deptui-agent kick listener (7337); a leaked token can only trigger
+  # a poll of the already-watched repo.
+  services.deptui-agent.openFirewall = true;
 
   # Ollama over the tailnet. The tailscale module makes the serve unit
   # wait for the backend, which it otherwise races on rebuild.
