@@ -19,12 +19,6 @@ in
       default = true;
       description = "Git configuration";
     };
-
-    extraSettings = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      description = "Extra Git settings";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -61,8 +55,7 @@ in
           line-numbers = true;
           dark = true;
         };
-      }
-      // cfg.extraSettings;
+      };
       # The public dotfiles repo's tracked hooks (.githooks/commit-msg).
       includes = [
         {
