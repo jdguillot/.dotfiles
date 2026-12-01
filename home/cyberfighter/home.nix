@@ -106,7 +106,6 @@ in
       shell = {
         fish.enable = true;
         starship.enable = true;
-        zsh.enable = true;
 
         # trash-put fails across ryzn-server's subvolumes; btrbk covers it.
         trash.enable = hostMeta.system.hostname != "ryzn-server";

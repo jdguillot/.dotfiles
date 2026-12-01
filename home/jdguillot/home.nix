@@ -38,7 +38,6 @@
       shell = {
         fish.enable = true;
         starship.enable = true;
-        zsh.enable = true;
       };
 
       editor = {

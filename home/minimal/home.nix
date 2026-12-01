@@ -16,7 +16,6 @@
 
       shell = {
         starship.enable = true;
-        zsh.enable = true;
       };
 
       editor = {

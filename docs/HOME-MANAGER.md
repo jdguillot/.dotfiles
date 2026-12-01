@@ -95,7 +95,7 @@ Notes:
 
 | Submodule | Main options | Notes |
 | --- | --- | --- |
-| `shell.zsh` | `enable`, `enableCompletion`, `lazyLoadCompletion`, `enableAutosuggestions`, `enableSyntaxHighlighting`, `historySize`, `enableOhMyZsh`, `ohMyZshPlugins`, `enableStartupJoke`, `extraInitContent` | primary interactive-shell module in this repo |
+| `shell.zsh` | `enable` (default on) | primary interactive-shell module in this repo: lazy compinit, autosuggestions, syntax highlighting, oh-my-zsh (`git`, `fzf`, `gh`), fastfetch on startup |
 | `shell.fish` | `enable` | enables Fish-specific config and hooks |
 | `shell.starship` | `enable`, `useDefaultConfig`, `extraSettings` | Starship prompt setup |
 
