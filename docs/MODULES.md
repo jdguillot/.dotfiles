@@ -146,29 +146,24 @@ Repo-level Nix settings, including the shared substituters used here.
 
 Key options:
 
-- `cyberfighter.nix.enableDevenv`
-- `cyberfighter.nix.trustedUsers`
-- `cyberfighter.nix.keepOutputs`
-- `cyberfighter.nix.keepDerivations`
-- `cyberfighter.nix.maxJobs` — cap concurrent derivations on low-RAM hosts;
-  the daemon's idle CPU/IO scheduling can't stop parallel builds from paging
-  the desktop out
-- `cyberfighter.nix.daemonMemoryHigh` — `MemoryHigh` for nix-daemon so the
-  kernel reclaims build memory before the user session's
-- `cyberfighter.nix.minFree` / `maxFree` — `min-free` / `max-free`: the
-  daemon garbage-collects mid-build when the store's disk runs low. Reclaims
-  dead store paths only
+- `cyberfighter.nix.enableDevenv` — installs `devenv`
+- `cyberfighter.nix.trustedUsers` — defaults to `root` plus the host's
+  primary user
 - `cyberfighter.nix.remoteBuilders` — `nix.buildMachines` entries; also flips
   on `distributedBuilds` and `builders-use-substitutes`. Builders are
   preferred, not required: unreachable ones fall back to local builds. See
   [DEPLOYMENT.md](DEPLOYMENT.md) for the razer-nixos → ryzn-server setup
 - `cyberfighter.nix.extraOptions`
-- `cyberfighter.nix.garbageCollect`
-- `cyberfighter.nix.optimize`
 
 Notes:
 
-- When `enableDevenv = true`, the module enables the Cachix/substituter set used by this repo, including `devenv`, `jdguillot`, `nix-community`, `niri`, and `proxmox-nixos` caches.
+- The substituter set (attic, `devenv`, `jdguillot`, `nix-community`,
+  `proxmox-nixos`, CUDA), weekly garbage collection, store optimisation and
+  `keep-outputs = false` are fixed in the module.
+- Per-host tuning uses the upstream options directly: `nix.settings.max-jobs`
+  and nix-daemon's `MemoryHigh` on a low-RAM host (razer-nixos),
+  `nix.settings.min-free`/`max-free` where the store's disk can fill
+  mid-build (ryzn-server).
 - The module also creates a SOPS-backed GitHub access-token include for `nix.conf`.
 
 Upstream references:
@@ -1101,8 +1096,6 @@ curl -s http://127.0.0.1:3100/api/health
 {
   cyberfighter = {
     # profile and identity default from the host's hosts/default.nix entry
-    nix.trustedUsers = [ "root" "myuser" ];
-
     features = {
       desktop = {
         environment = "plasma6";

@@ -22,11 +22,6 @@
       };
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
       desktop = {
         environment = "plasma6";

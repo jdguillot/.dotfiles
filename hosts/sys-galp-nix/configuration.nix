@@ -19,13 +19,7 @@
       };
     };
 
-    nix = {
-      enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-    };
+    nix.enableDevenv = true;
 
     packages.extraPackages = with pkgs; [
       google-chrome

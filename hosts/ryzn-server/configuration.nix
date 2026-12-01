@@ -28,13 +28,6 @@
       };
     };
 
-    # CI builds every host into this store; collect mid-build rather than
-    # run the disk out.
-    nix = {
-      minFree = "20G";
-      maxFree = "60G";
-    };
-
     packages = {
       extraPackages = [
         # `hf`, for gated GGUF repos `ollama pull` cannot reach (separate
@@ -43,11 +36,6 @@
         pkgs.mcp-nixos
       ];
     };
-
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
 
     features = {
       desktop = {
@@ -479,6 +467,13 @@
       };
 
     };
+  };
+
+  # CI builds every host into this store; collect mid-build rather than
+  # run the disk out. Only dead store paths are reclaimable.
+  nix.settings = {
+    min-free = "20G";
+    max-free = "60G";
   };
 
   # Hermes runs as this user through Home Manager (home/cyberfighter). The

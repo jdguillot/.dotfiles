@@ -18,82 +18,12 @@ in
 
     trustedUsers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "root" ];
+      default = [
+        "root"
+        config.cyberfighter.system.username
+      ];
+      defaultText = lib.literalExpression ''[ "root" config.cyberfighter.system.username ]'';
       description = "List of trusted Nix users";
-    };
-
-    keepOutputs = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        `keep-outputs`. Pins the build *outputs* of every .drv reachable from a
-        GC root -- source tarballs, cargo lockfiles, compiler intermediates,
-        the entire build graph of every live generation.
-
-        Off by default because it defeats garbage collection on a machine that
-        rebuilds often: razer-nixos reached 99% of a 217G disk with the weekly
-        GC running and succeeding, because what it was allowed to delete was a
-        rounding error next to what this kept alive. Turning it off freed 18G
-        on the next collection.
-
-        Turn it on for a machine that spends its time in `nix develop` and
-        wants shell inputs to survive a GC, and pay for it with disk.
-      '';
-    };
-
-    keepDerivations = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        `keep-derivations`. Keeps the .drv for every live output. Cheap -- a
-        .drv is a small file, unlike the outputs `keepOutputs` retains -- and
-        it is what lets you inspect how a live path was built.
-      '';
-    };
-
-    maxJobs = lib.mkOption {
-      type = lib.types.nullOr lib.types.int;
-      default = null;
-      example = 2;
-      description = ''
-        `max-jobs`: concurrent derivations, each of which may still use every
-        core (`cores` stays 0). The daemon's idle CPU/IO scheduling keeps
-        builds from starving the desktop of CPU, but each parallel Rust/C++
-        derivation holds 1-2G per compiler job regardless of priority; on a
-        low-RAM machine the default (`auto` = one per core) swaps the desktop
-        out. Leave null for `auto` on hosts with headroom.
-      '';
-    };
-
-    daemonMemoryHigh = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "10G";
-      description = ''
-        `MemoryHigh` for nix-daemon.service — the memory analogue of the
-        idle CPU/IO scheduling: under pressure the kernel reclaims from the
-        build cgroup first instead of paging out the user session. Builds
-        slow down instead of the desktop.
-      '';
-    };
-
-    minFree = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "20G";
-      description = ''
-        `min-free`: when free space on the store's filesystem drops below
-        this during a build, the daemon garbage-collects until `maxFree` is
-        free. Only dead store paths are reclaimable, so it cannot save a disk
-        filled by something else. Leave null to rely on the timer alone.
-      '';
-    };
-
-    maxFree = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "60G";
-      description = "`max-free`: where a `minFree`-triggered collection stops.";
     };
 
     remoteBuilders = lib.mkOption {
@@ -119,18 +49,6 @@ in
       type = lib.types.lines;
       default = "";
       description = "Extra options to append to nix.conf";
-    };
-
-    garbageCollect = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Setup Automatic Garbage Collect once a week";
-    };
-
-    optimize = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Automatic Store Optimization";
     };
   };
 
@@ -171,15 +89,13 @@ in
           "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
         ];
         trusted-users = cfg.trustedUsers;
-        keep-outputs = cfg.keepOutputs;
-        keep-derivations = cfg.keepDerivations;
+        # Off: keeping the outputs of every live .drv defeats GC on a host
+        # that rebuilds often (razer-nixos reached 99% of its disk).
+        keep-outputs = false;
+        keep-derivations = true;
 
         download-buffer-size = 524288000;
       };
-
-      nix.settings.max-jobs = lib.mkIf (cfg.maxJobs != null) cfg.maxJobs;
-      nix.settings.min-free = lib.mkIf (cfg.minFree != null) cfg.minFree;
-      nix.settings.max-free = lib.mkIf (cfg.maxFree != null) cfg.maxFree;
 
       nix.buildMachines = cfg.remoteBuilders;
       nix.distributedBuilds = cfg.remoteBuilders != [ ];
@@ -189,10 +105,6 @@ in
 
       nix.daemonCPUSchedPolicy = "idle";
       nix.daemonIOSchedClass = "idle";
-
-      systemd.services.nix-daemon.serviceConfig.MemoryHigh = lib.mkIf (
-        cfg.daemonMemoryHigh != null
-      ) cfg.daemonMemoryHigh;
 
       nix.extraOptions = ''
         !include ${config.sops.templates."access-tokens".path}
@@ -205,7 +117,7 @@ in
         devenv
       ];
     })
-    (lib.mkIf cfg.garbageCollect {
+    {
       nix = {
         settings.auto-optimise-store = true;
         gc = {
@@ -214,12 +126,8 @@ in
           # 14d still leaves a fortnight of rollbacks; 30d pinned too much.
           options = "--delete-older-than 14d";
         };
+        optimise.automatic = true;
       };
-    })
-    (lib.mkIf cfg.optimize {
-      nix.optimise = {
-        automatic = true;
-      };
-    })
+    }
   ];
 }

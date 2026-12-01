@@ -20,13 +20,7 @@
       extraGroups = [ "docker" ];
     };
 
-    nix = {
-      enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-    };
+    nix.enableDevenv = true;
 
     # Dev packages come from `traits = [ "dev" ]` on the host's entry in
     # hosts/default.nix, not from a per-host includeDev line.

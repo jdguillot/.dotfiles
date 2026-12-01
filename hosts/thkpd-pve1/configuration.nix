@@ -39,11 +39,6 @@ in
       extraGroups = [ "docker" ];
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
 
       proxmox = {

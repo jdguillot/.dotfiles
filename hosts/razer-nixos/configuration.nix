@@ -26,14 +26,6 @@
 
     nix = {
       enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-      # 8 cores / 15G RAM: parallel Rust derivations at `auto` page the
-      # desktop out (idle sched only protects CPU/IO, not memory).
-      maxJobs = 2;
-      daemonMemoryHigh = "10G";
 
       # Offload heavy builds to ryzn-server (30G RAM) over Tailscale SSH --
       # tailnet ACLs are the auth, no key material; cyberfighter is already
@@ -43,7 +35,7 @@
           hostName = "ryzn-server";
           sshUser = "cyberfighter";
           systems = [ "x86_64-linux" ];
-          # Separate from the local maxJobs above. Not higher: its 6 cores
+          # Separate from the local max-jobs below. Not higher: its 6 cores
           # also carry the four CI runners.
           maxJobs = 4;
           speedFactor = 2;
@@ -147,6 +139,12 @@
       };
     };
   };
+
+  # 8 cores / 15G RAM: parallel Rust derivations at `auto` page the
+  # desktop out (idle sched only protects CPU/IO, not memory). MemoryHigh
+  # makes the kernel reclaim from the build cgroup before the session.
+  nix.settings.max-jobs = 2;
+  systemd.services.nix-daemon.serviceConfig.MemoryHigh = "10G";
 
   # Compressed-RAM swap; outranks the disk partition (prio 5 vs -2), which
   # stays as overflow. Paging survives builds without going through the SSD.

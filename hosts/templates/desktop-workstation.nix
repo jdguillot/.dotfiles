@@ -24,13 +24,7 @@
       extraGroups = [ "docker" ];
     };
 
-    nix = {
-      enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-    };
+    nix.enableDevenv = true;
 
     packages.extraPackages = with pkgs; [
       # Add host-specific packages here

@@ -23,11 +23,6 @@
       extraGroups = [ "docker" ];
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
       ssh = {
         enable = true;

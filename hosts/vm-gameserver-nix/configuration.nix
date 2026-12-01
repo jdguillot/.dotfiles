@@ -26,11 +26,6 @@
       };
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     packages = {
       includeBase = true;
       extraPackages = with pkgs; [

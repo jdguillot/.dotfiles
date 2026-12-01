@@ -78,7 +78,7 @@ System modules live in `modules/`.
   home side
 - `cyberfighter.system.*` - hostname, username, locale, timezone,
   bootloader, and platform metadata
-- `cyberfighter.nix.*` - trusted users, substituters, GC, optimization,
+- `cyberfighter.nix.*` - trusted users, substituters, GC, remote builders,
   and extra `nix.conf` settings
 - `cyberfighter.packages.*` - shared package bundles and extra packages
 - `cyberfighter.filesystems.*` - TrueNAS/CIFS mounts and extra file systems
@@ -107,7 +107,6 @@ Common host shape:
   cyberfighter = {
     # profile and system identity (hostname, username, stateVersion)
     # default from the host's entry in hosts/default.nix
-    nix.trustedUsers = [ "root" "myuser" ];
     # Dev packages/tooling come from `traits = [ "dev" ]` on the host's
     # entry in hosts/default.nix, not from per-host enables.
 
