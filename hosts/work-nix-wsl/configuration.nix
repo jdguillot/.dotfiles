@@ -60,7 +60,6 @@ in
         # programs here breaks networking for every distro. Keep it off the shared
         # stack (routes AND resolv.conf — /etc/resolv.conf is literally an inode at
         # /mnt/wsl/resolv.conf visible from every WSL distro):
-        useRoutingFeatures = "none"; # no subnet/exit-node route programming (table 52)
         acceptRoutes = true; # don't pull others' subnet routes into the shared stack
         acceptDns = false; # don't overwrite the shared /etc/resolv.conf
         # (WSL bypasses MagicDNS entirely — nameservers are set here, not via Tailscale)
@@ -75,6 +74,9 @@ in
   };
 
   services.vscode-server.enable = false;
+
+  # No subnet/exit-node route programming (table 52) on the shared WSL stack.
+  services.tailscale.useRoutingFeatures = "none";
 
   wsl = {
     enable = true;

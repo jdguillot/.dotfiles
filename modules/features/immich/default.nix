@@ -457,9 +457,12 @@ in
           SERVICE = cfg.tailnetService.name;
         };
       };
-      cyberfighter.features.tailscale.serve = lib.mkIf cfg.tailnetService.enable {
+      services.tailscale.serve = lib.mkIf cfg.tailnetService.enable {
         enable = true;
-        services.${cfg.tailnetService.name}.endpoints."tcp:443" = "https+insecure://127.0.0.1:443";
+        services.${cfg.tailnetService.name} = {
+          endpoints."tcp:443" = "https+insecure://127.0.0.1:443";
+          advertised = true;
+        };
       };
 
       cyberfighter.features.compose.projects.immich = {

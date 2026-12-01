@@ -11,12 +11,6 @@ in
   options.cyberfighter.features.tailscale = {
     enable = lib.mkEnableOption "Tailscale VPN";
 
-    useRoutingFeatures = lib.mkOption {
-      type = lib.types.str;
-      default = "client";
-      description = "Tailscale routing features mode";
-    };
-
     acceptRoutes = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -55,37 +49,6 @@ in
       description = "Escape hatch: explicit path to an auth key file, bypassing the sops declaration from `secrets.authKey`.";
     };
 
-    serve = lib.mkOption {
-      type = lib.types.submodule {
-        options.enable = lib.mkEnableOption "Tailscale serve (expose local services over the tailnet)";
-        options.services = lib.mkOption {
-          type = lib.types.attrsOf (
-            lib.types.submodule ({
-              options.endpoints = lib.mkOption {
-                type = lib.types.attrsOf lib.types.str;
-                default = { };
-                description = ''
-                  Local port to proxy target, e.g.
-                  endpoints."tcp:11434" = "tcp://127.0.0.1:11434".
-                '';
-              };
-              options.advertised = lib.mkOption {
-                type = lib.types.bool;
-                default = true;
-                description = "Advertise the service in the tailnet";
-              };
-            })
-          );
-          default = { };
-          description = "Services to proxy through Tailscale";
-        };
-      };
-      default = {
-        enable = false;
-        services = { };
-      };
-      description = "Tailscale serve options (expose local services over the tailnet)";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -102,7 +65,7 @@ in
 
     services.tailscale = {
       enable = true;
-      useRoutingFeatures = cfg.useRoutingFeatures;
+      useRoutingFeatures = lib.mkDefault "client";
       authKeyFile =
         if cfg.authKeyFile != null then
           cfg.authKeyFile
@@ -118,10 +81,6 @@ in
         "--accept-dns=${lib.boolToString cfg.acceptDns}"
       ];
 
-      serve = {
-        enable = cfg.serve.enable;
-        services = cfg.serve.services;
-      };
     };
 
     # Upstream's unit only *orders* after tailscaled-autoconnect (`after` is
@@ -129,7 +88,7 @@ in
     # fail. `requires` pulls autoconnect into the transaction -- it is
     # Type=notify and only reports ready once the backend reaches Running --
     # and the retry covers a backend that comes up late.
-    systemd.services.tailscale-serve = lib.mkIf cfg.serve.enable {
+    systemd.services.tailscale-serve = lib.mkIf config.services.tailscale.serve.enable {
       requires = [ "tailscaled-autoconnect.service" ];
       serviceConfig = {
         Restart = "on-failure";

@@ -159,16 +159,6 @@
           # needs tagOwners plus a Tailscale SSH rule (not autogroup:self).
           "--advertise-tags=tag:server"
         ];
-
-        # Ollama over the tailnet. Also patches the serve unit, which
-        # otherwise races a stopped backend on rebuild.
-        serve = {
-          enable = true;
-          services.ollama = {
-            endpoints."tcp:11434" = "tcp://127.0.0.1:11434";
-            advertised = true;
-          };
-        };
       };
 
       ai.ollama = {
@@ -435,6 +425,16 @@
   };
 
   services.openssh.settings.PermitRootLogin = "no";
+
+  # Ollama over the tailnet. The tailscale module makes the serve unit
+  # wait for the backend, which it otherwise races on rebuild.
+  services.tailscale.serve = {
+    enable = true;
+    services.ollama = {
+      endpoints."tcp:11434" = "tcp://127.0.0.1:11434";
+      advertised = true;
+    };
+  };
 
   # 2GiB left unallocated for Immich's ML container (~1.5GiB with its
   # CUDA context). Ollama fixes a model's GPU/CPU split at load time,

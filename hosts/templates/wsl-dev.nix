@@ -36,7 +36,6 @@
         enable = true;
         # WSL shares one network namespace across all distros, so anything Tailscale
         # programs here breaks networking for every distro. Keep it off the shared stack:
-        useRoutingFeatures = "none"; # no subnet/exit-node route programming (table 52)
         acceptRoutes = false; # don't pull others' subnet routes into the shared stack
         acceptDns = true; # manage /etc/resolv.conf here (WSL writes the file, so
         # tailscaled's writes work); enables MagicDNS + split DNS
@@ -50,6 +49,9 @@
       };
     };
   };
+
+  # No subnet/exit-node route programming (table 52) on the shared WSL stack.
+  services.tailscale.useRoutingFeatures = "none";
 
   wsl = {
     enable = true;
