@@ -95,7 +95,7 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
   `helixnotes`
 - Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
   `immich`, `frigate`, `pinchflat`, `github-runner`, `security`, `sops`,
-  `proxmox`, `autoReboot`
+  `proxmox`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
 - AI agents: `ai.paperclip`
