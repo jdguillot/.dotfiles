@@ -78,7 +78,7 @@ Notes:
 | Module | Main options | Notes |
 | --- | --- | --- |
 | `git` | `enable`, `extraSettings` | configures Git, Delta, and repo-specific include patterns; personal commits are SSH-signed with the 1Password item titled after the host (any vault), which it also adds to the 1Password SSH agent's `agent.toml` alongside the Private vault |
-| `shell` | `enable`, `bash.enable`, `fish.enable`, `fish.plugins`, `extraSessionVariables`, `extraAliases` | shared shell entry point |
+| `shell` | `enable`, `fish.enable`, `trash.enable` | shared shell entry point: session variables, aliases and the `cf-nix` wrapper; `trash.enable` (default on) aliases `rm` to `trash-put` |
 | `terminal` | `enable` | shared terminal entry point |
 | `editor` | `enable`, `vim.enable`, `neovim.enable` (default on) | shared editor entry point |
 | `desktop` | `enable`, `firefox.enable`, `firefox.package`, `bitwarden.enable`, `extraPackages` | desktop applications for user environments |

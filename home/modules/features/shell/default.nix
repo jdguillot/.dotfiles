@@ -39,20 +39,6 @@ in
         default = false;
         description = "Enable Fish shell";
       };
-
-      plugins = lib.mkOption {
-        type = lib.types.listOf lib.types.attrs;
-        default = [ ];
-        description = "Fish plugins to install";
-      };
-    };
-
-    bash = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Enable Bash shell";
-      };
     };
 
     trash = {
@@ -69,18 +55,6 @@ in
         '';
       };
     };
-
-    extraSessionVariables = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      description = "Extra session variables";
-    };
-
-    extraAliases = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      description = "Extra shell aliases";
-    };
   };
 
   config = lib.mkMerge [
@@ -94,13 +68,6 @@ in
           zoxide init fish | source
           fzf --fish | source
         '';
-        inherit (cfg.fish) plugins;
-      };
-    })
-
-    (lib.mkIf (cfg.enable && cfg.bash.enable) {
-      programs.bash = {
-        enable = true;
       };
     })
 
@@ -117,8 +84,7 @@ in
 
           ## fzf
           FZF_DEFAULT_COMMAND = "fd --type f --strip-cwd-prefix";
-        }
-        // cfg.extraSessionVariables;
+        };
 
         shellAliases = {
           ## Overriding default operations
@@ -143,8 +109,7 @@ in
 
           bwu = "export BW_SESSION=$(bw unlock --raw)";
         }
-        // lib.optionalAttrs cfg.trash.enable { rm = "trash-put"; }
-        // cfg.extraAliases;
+        // lib.optionalAttrs cfg.trash.enable { rm = "trash-put"; };
       };
     })
   ];
