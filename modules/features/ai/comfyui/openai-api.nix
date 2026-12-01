@@ -98,7 +98,7 @@ in
         model and its requests fail outright.
 
         The cost is a cold checkpoint read on the next image. Same trade as
-        `ai.ollama.keepAlive`, and the same reasoning -- a box that also games
+        Ollama's keep-alive, and the same reasoning -- a box that also games
         and serves LLMs cannot let one runtime pin the GPU.
 
         Turn off only on a host where ComfyUI owns the card.

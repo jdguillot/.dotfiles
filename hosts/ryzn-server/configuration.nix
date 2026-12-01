@@ -176,11 +176,9 @@
 
       ai.ollama = {
         enable = true;
-        acceleration = "cuda";
 
-        # Own SSD subvolume: load time is paid on every cold session.
-        modelsDir = "/var/lib/models";
-
+        # Stored under /var/lib/models, an SSD subvolume of its own: load
+        # time is paid on every cold session.
         models = [
           "qwen3.6:27b"
           "qwen3.6:35b"
@@ -196,29 +194,14 @@
         # coexists with the 27B primary (see the Modelfile).
         derivedModels."team-small" = ./modelfiles/team-small.Modelfile;
 
-        # Without a second slot, every auxiliary call evicts the large
-        # primary and pays a full reload.
-        maxLoadedModels = 2;
-
         # 32K bounced opencode (exceed_context_size_error). qwen3.5+ KV
         # caches are tiny (~2.1GiB/64K on the 27B), so 256K fits in ~24.4GiB
         # -- but that budgets ONE large model at a time.
         contextLength = 262144;
 
-        # "-1" would pin ~21GB forever and starve Steam. 30m stays warm across
-        # an agent session, then hands the card back.
-        keepAlive = "30m";
-
         # Containers cannot reach 127.0.0.1 on the host. Binds 0.0.0.0 but
         # opens the port on docker0 only, never the LAN.
         exposeToContainers = true;
-
-        groupMembers = [ "cyberfighter" ];
-
-        # 2GiB left unallocated for Immich's ML container (~1.5GiB with its
-        # CUDA context). Ollama fixes a model's GPU/CPU split at load time,
-        # so without this the 27B gets offloaded whenever ML is resident.
-        environmentVariables.OLLAMA_GPU_OVERHEAD = "2147483648";
       };
 
       # Team gateway for Ollama: per-user keys and model allowlist
@@ -455,6 +438,11 @@
   };
 
   services.openssh.settings.PermitRootLogin = "no";
+
+  # 2GiB left unallocated for Immich's ML container (~1.5GiB with its
+  # CUDA context). Ollama fixes a model's GPU/CPU split at load time,
+  # so without this the 27B gets offloaded whenever ML is resident.
+  services.ollama.environmentVariables.OLLAMA_GPU_OVERHEAD = "2147483648";
 
   # CI builds every host into this store; collect mid-build rather than
   # run the disk out. Only dead store paths are reclaimable.

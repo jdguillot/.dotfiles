@@ -551,7 +551,7 @@ N copies of the weights resident on one GPU.
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `ai.ollama` | `enable`, `acceleration`, `modelsDir`, `models`, `syncModels`, `host`, `port`, `exposeToContainers`, `keepAlive`, `maxLoadedModels`, `numParallel`, `flashAttention`, `kvCacheType`, `groupMembers`, `environmentVariables` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
+| `ai.ollama` | `enable`, `models`, `derivedModels`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
 | `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `package`, `listen`, `port`, `baseUrl`, `jsonApi`, `limiter`, `openFirewall`, `exposeToContainers`, `secretKeyFile`, `settings` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
@@ -561,10 +561,9 @@ N copies of the weights resident on one GPU.
 
 #### Local inference (`ai.ollama`)
 
-`acceleration` picks a package variant (`ollama-cuda`, `-rocm`, `-vulkan`,
-`-cpu`); the upstream `services.ollama.acceleration` option no longer exists.
-CUDA and ROCm variants are **not** in `cache.nixos.org` -- CUDA is unfree, so
-Hydra never builds them. `cyberfighter.nix` ships `cache.nixos-cuda.org` for
+The module runs the `ollama-cuda` package variant and stores weights in
+`/var/lib/models`. The CUDA variant is **not** in `cache.nixos.org` -- CUDA
+is unfree, so Hydra never builds it. `cyberfighter.nix` ships `cache.nixos-cuda.org` for
 this reason; without a substituter that has them, a rebuild compiles Ollama
 locally.
 
@@ -584,8 +583,8 @@ VRAM is the binding constraint, and it is spent on more than weights:
 
 ```text
 weights   = params x bits_per_weight / 8      Q4_K_M ~ 4.8bpw, Q6_K ~ 6.6bpw
-KV cache  = 6-10GB at 64-128K context         halved by kvCacheType = "q8_0"
-            scales with numParallel
+KV cache  = 6-10GB at 64-128K context         halved by the q8_0 KV cache type
+            scales with parallel slots (fixed at 1)
 desktop   = 1-2GB if a compositor shares the GPU
 ```
 
@@ -594,14 +593,19 @@ generally beats a higher one at low context. Pin exact tags in `models` --
 a floating tag like `:30b` can change quantisation upstream and move the budget
 out from under you.
 
-`maxLoadedModels = 2` is the useful default whenever an agent uses a small
-auxiliary model for side tasks (compression, title generation, tool-call
-judging). With one slot, every side call evicts the primary model and pays a
-multi-gigabyte reload.
+Two models stay resident at once (`OLLAMA_MAX_LOADED_MODELS = 2`): an agent
+that uses a small auxiliary model for side tasks (compression, title
+generation, tool-call judging) would otherwise evict the primary on every
+side call and pay a multi-gigabyte reload.
 
-`keepAlive` trades warm-start latency against handing the card back. `"-1"`
-pins forever, which is right for a headless box and wrong for one that also
-games.
+An idle model is unloaded after 30 minutes (`OLLAMA_KEEP_ALIVE`), trading
+warm-start latency against handing the card back. `"-1"` pins forever, which
+is right for a headless box and wrong for one that also games.
+
+These, flash attention and the KV cache type are fixed in the module; context
+length is the per-host knob (`contextLength`). Anything else goes through
+`services.ollama.environmentVariables`, as ryzn-server does for
+`OLLAMA_GPU_OVERHEAD`.
 
 #### Hugging Face models
 
@@ -616,11 +620,9 @@ gets `Q4_K_M` when the repo has it, otherwise whatever Ollama considers
 reasonable; always name it explicitly when VRAM is tight. Quant tags are
 case-insensitive and the full `.gguf` filename works as a tag too.
 
-Models pulled by hand persist: with `syncModels = false` (the default) the
-loader unit only ever runs `ollama pull` on the declared list and never
-reconciles. Pull ad hoc to evaluate, then paste the exact `ollama list` name
-into `models` for reproducibility. Setting `syncModels = true` makes the next
-deploy delete everything not declared.
+Models pulled by hand persist: the loader unit only ever runs `ollama pull`
+on the declared list and never reconciles. Pull ad hoc to evaluate, then paste
+the exact `ollama list` name into `models` for reproducibility.
 
 **Gated and private repos use two different credentials**, and it is easy to set
 up the wrong one:
@@ -775,7 +777,7 @@ after   1,445 MiB      # without freeAfterRun this stays at ~17.5GB
 ```
 
 The cost is a cold checkpoint read on the next image -- about 25s of a 29s
-512x512 schnell run. Same trade as `ai.ollama.keepAlive`, for the same reason:
+512x512 schnell run. Same trade as Ollama's keep-alive, for the same reason:
 on a box that also games and serves LLMs, no single runtime gets to pin the GPU.
 Turn it off only where ComfyUI owns the card.
 

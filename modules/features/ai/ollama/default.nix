@@ -1,7 +1,7 @@
 # Ollama -- local OpenAI-compatible inference server, and nothing else: the
-# agents point their base_url here. One server, many clients. Upstream's
-# `services.ollama.acceleration` no longer exists; `acceleration` below
-# picks a package variant instead.
+# agents point their base_url here. One server, many clients. The CUDA
+# package variant is fixed: ollama-cuda is unfree, so cache.nixos.org has no
+# build of it and `cyberfighter.nix` ships the nixos-cuda cache instead.
 {
   config,
   lib,
@@ -12,16 +12,15 @@
 let
   cfg = config.cyberfighter.features.ai.ollama;
 
-  packages = {
-    cuda = pkgs.ollama-cuda;
-    rocm = pkgs.ollama-rocm;
-    vulkan = pkgs.ollama-vulkan;
-    cpu = pkgs.ollama-cpu;
-  };
+  package = pkgs.ollama-cuda;
+
+  # Created owned by the service user and, on btrfs, marked nodatacow:
+  # multi-gigabyte GGUF blobs fragment badly under copy-on-write.
+  modelsDir = "/var/lib/models";
 
   # Off-loopback only for containerised clients; the firewall rule keeps it
   # scoped to the bridge.
-  listenHost = if cfg.exposeToContainers then "0.0.0.0" else cfg.host;
+  listenHost = if cfg.exposeToContainers then "0.0.0.0" else "127.0.0.1";
 
   # "user/repo" without a prefix resolves against ollama.com, not HF -- the
   # easy mistake, surfacing only at runtime as "pull model manifest: file
@@ -33,37 +32,6 @@ in
 {
   options.cyberfighter.features.ai.ollama = {
     enable = lib.mkEnableOption "Ollama local inference server";
-
-    acceleration = lib.mkOption {
-      type = lib.types.enum [
-        "cuda"
-        "rocm"
-        "vulkan"
-        "cpu"
-      ];
-      default = "cuda";
-      description = ''
-        Hardware backend, selected by package variant.
-
-        NOTE: `ollama-cuda` and `ollama-rocm` are not in cache.nixos.org --
-        CUDA/ROCm are unfree, so Hydra does not build them. Without a
-        substituter that has them, `nixos-rebuild` compiles Ollama locally.
-        `cyberfighter.nix` ships the nixos-cuda cache for exactly this reason.
-      '';
-    };
-
-    modelsDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/models";
-      description = ''
-        Where model weights are stored. The module creates this directory owned
-        by the service user and, on btrfs, marks it nodatacow -- multi-gigabyte
-        GGUF blobs fragment badly under copy-on-write.
-
-        Put it on the fastest disk available: load time is paid on every cold
-        session, not once.
-      '';
-    };
 
     models = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -89,25 +57,8 @@ in
         format: https://docs.ollama.com/modelfile) once the server and the
         `models` pulls are up. The point is per-model overrides of
         server-wide settings, above all `PARAMETER num_ctx`. FROM a pulled
-        model reuses its blobs. With `syncModels`, list derived names in
-        `models` too or they are deleted on rebuild.
+        model reuses its blobs.
       '';
-    };
-
-    syncModels = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Delete any installed model not listed in `models`. Off by default: it
-        makes a rebuild destructive toward anything pulled by hand, and these
-        are large and slow to re-fetch.
-      '';
-    };
-
-    host = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Bind address, when `exposeToContainers` is false.";
     };
 
     port = lib.mkOption {
@@ -132,40 +83,6 @@ in
       '';
     };
 
-    keepAlive = lib.mkOption {
-      type = lib.types.str;
-      default = "30m";
-      example = "-1";
-      description = ''
-        How long an idle model stays resident (OLLAMA_KEEP_ALIVE). "-1" pins it
-        forever, which is right for a headless box and wrong for one that also
-        games -- a pinned 20GB model leaves nothing for the GPU's day job.
-      '';
-    };
-
-    maxLoadedModels = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 2;
-      description = ''
-        Concurrently resident models (OLLAMA_MAX_LOADED_MODELS).
-
-        2 is the useful default when agents use a small auxiliary model for
-        side tasks (compression, title generation, tool-call judging): without
-        the second slot, every side call evicts the primary model and pays a
-        multi-gigabyte reload.
-      '';
-    };
-
-    numParallel = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 1;
-      description = ''
-        Parallel request slots per model (OLLAMA_NUM_PARALLEL). KV cache scales
-        with this, so raising it silently eats the VRAM you budgeted for
-        context. Verify with `nvidia-smi` before trusting a higher value.
-      '';
-    };
-
     contextLength = lib.mkOption {
       type = lib.types.ints.positive;
       default = 32768;
@@ -180,47 +97,11 @@ in
         more per call -- a client sending a longer prompt just gets a 400.
         Models whose architecture supports less are clamped to their own max.
 
-        KV cache cost scales with this times `numParallel`. Overshooting does
+        KV cache cost scales with this. Overshooting does
         not fail loudly: Ollama silently offloads layers to CPU and tokens/sec
         falls off a cliff. After raising it, check `ollama ps` still reports
         100% GPU for the big models.
       '';
-    };
-
-    flashAttention = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Enable flash attention (OLLAMA_FLASH_ATTENTION). Required for KV cache quantisation.";
-    };
-
-    kvCacheType = lib.mkOption {
-      type = lib.types.enum [
-        "f16"
-        "q8_0"
-        "q4_0"
-      ];
-      default = "q8_0";
-      description = ''
-        KV cache quantisation (OLLAMA_KV_CACHE_TYPE). q8_0 roughly halves cache
-        size against f16 for no quality cost worth measuring, which buys back
-        context on a card that is already full of weights.
-      '';
-    };
-
-    groupMembers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "cyberfighter" ];
-      example = [ "cyberfighter" ];
-      description = ''
-        Users added to the `ollama` group, so they can read and manage
-        `modelsDir` without sudo.
-      '';
-    };
-
-    environmentVariables = lib.mkOption {
-      type = lib.types.attrsOf lib.types.str;
-      default = { };
-      description = "Extra environment variables for the service, merged over the ones set above.";
     };
   };
 
@@ -229,21 +110,12 @@ in
       {
         assertions = [
           {
-            assertion =
-              cfg.acceleration != "cuda" || (config.cyberfighter.features.graphics.nvidia.enable or false);
+            assertion = config.cyberfighter.features.graphics.nvidia.enable or false;
             message = ''
-              cyberfighter.features.ai.ollama: acceleration = "cuda" needs
+              cyberfighter.features.ai.ollama: the CUDA build needs
               cyberfighter.features.graphics.nvidia.enable = true, otherwise the
               NVIDIA userspace libraries are absent and Ollama silently falls
               back to CPU.
-            '';
-          }
-          {
-            assertion =
-              cfg.acceleration != "rocm" || (config.cyberfighter.features.graphics.amd.enable or false);
-            message = ''
-              cyberfighter.features.ai.ollama: acceleration = "rocm" needs
-              cyberfighter.features.graphics.amd.enable = true.
             '';
           }
         ];
@@ -271,33 +143,42 @@ in
 
         services.ollama = {
           enable = true;
-          package = packages.${cfg.acceleration};
+          inherit package modelsDir;
 
           # A fixed service user, not the module's DynamicUser default: the
           # model store outlives the unit and has to have a stable owner.
           user = "ollama";
           group = "ollama";
 
-          inherit (cfg) modelsDir port syncModels;
+          inherit (cfg) port;
           host = listenHost;
           loadModels = cfg.models;
 
           environmentVariables = {
-            OLLAMA_KEEP_ALIVE = cfg.keepAlive;
-            OLLAMA_MAX_LOADED_MODELS = toString cfg.maxLoadedModels;
-            OLLAMA_NUM_PARALLEL = toString cfg.numParallel;
+            # "-1" would pin ~21GB forever and starve the GPU's day job; 30m
+            # stays warm across an agent session, then hands the card back.
+            OLLAMA_KEEP_ALIVE = "30m";
+            # Without a second slot, every auxiliary-model call evicts the
+            # primary and pays a multi-gigabyte reload.
+            OLLAMA_MAX_LOADED_MODELS = "2";
+            # KV cache scales with parallel slots.
+            OLLAMA_NUM_PARALLEL = "1";
             OLLAMA_CONTEXT_LENGTH = toString cfg.contextLength;
-            OLLAMA_FLASH_ATTENTION = if cfg.flashAttention then "1" else "0";
-            OLLAMA_KV_CACHE_TYPE = cfg.kvCacheType;
-          }
-          // cfg.environmentVariables;
+            # Flash attention is required for KV cache quantisation; q8_0
+            # roughly halves the cache against f16.
+            OLLAMA_FLASH_ATTENTION = "1";
+            OLLAMA_KV_CACHE_TYPE = "q8_0";
+          };
         };
+
+        # Read and manage the model store without sudo.
+        users.users.${config.cyberfighter.system.username}.extraGroups = [ "ollama" ];
 
         # modelsDir is usually its own mount, so own the mountpoint; `+C` is
         # inherited, hence applied while the directory is still empty.
         systemd.tmpfiles.rules = [
-          "d ${cfg.modelsDir} 2770 ollama ollama -"
-          "h ${cfg.modelsDir} - - - - +C"
+          "d ${modelsDir} 2770 ollama ollama -"
+          "h ${modelsDir} - - - - +C"
         ];
       }
 
@@ -318,7 +199,7 @@ in
 
           environment.OLLAMA_HOST = "127.0.0.1:${toString cfg.port}";
           path = [
-            packages.${cfg.acceleration}
+            package
             pkgs.coreutils
           ];
 
@@ -344,12 +225,6 @@ in
             )}
           '';
         };
-      })
-
-      (lib.mkIf (cfg.groupMembers != [ ]) {
-        users.users = lib.genAttrs cfg.groupMembers (_: {
-          extraGroups = [ "ollama" ];
-        });
       })
 
       (lib.mkIf cfg.exposeToContainers {
