@@ -136,7 +136,6 @@ in
         lazygit.enable = true;
         tmux.enable = true;
         zellij.enable = true;
-        carapace.enable = true;
         rofi.enable = true;
         jujutsu = {
           enable = true;

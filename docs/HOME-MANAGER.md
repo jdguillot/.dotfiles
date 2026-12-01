@@ -157,7 +157,7 @@ without per-user lines.
 | `btop` | `enable` (default on) | system monitor |
 | `lazygit` | `enable`, `settings` | Git TUI; `gui.theme` defaults from `cyberfighter.features.themes.activeTheme` |
 | `jujutsu` | `enable`, `userName`, `userEmail`, `useSecretsForIdentity`, `extraSettings` | can consume SOPS identity data |
-| `carapace` | `enable`, `enableZshIntegration`, `enableBashIntegration`, `enableFishIntegration` | shell completion helpers |
+| `carapace` | `enable` (default on) | shell completion helpers, zsh integration only |
 | `direnv` | `enable` | direnv integration |
 | `cargoSweep` | `enable`, `paths`, `days`, `frequency` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
 | `rofi` | `enable` | app launcher |

@@ -58,7 +58,6 @@
         mc.enable = true;
         tmux.enable = true;
         zellij.enable = true;
-        carapace.enable = true;
         direnv.enable = true;
         cargoSweep.enable = true;
 
