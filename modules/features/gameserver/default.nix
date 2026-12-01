@@ -9,16 +9,17 @@ let
   cfg = config.cyberfighter.features.gameserver;
   ludusaviStateDir = "/var/lib/gameserver-ludusavi";
   ludusaviConfigPath = "${ludusaviStateDir}/config.yaml";
+  ludusaviBackupPath = "${ludusaviStateDir}/backup";
   ludusaviConfigFile = (pkgs.formats.yaml { }).generate "gameserver-ludusavi-config.yaml" {
     manifest.enable = true;
     backup = {
-      path = cfg.ludusavi.path;
+      path = ludusaviBackupPath;
       retention = {
         differential = 5;
         full = 2;
       };
     };
-    restore.path = cfg.ludusavi.path;
+    restore.path = ludusaviBackupPath;
     roots = cfg.ludusavi.roots;
     customGames = cfg.ludusavi.customGames;
   };
@@ -35,18 +36,6 @@ in
 
     ludusavi = {
       enable = lib.mkEnableOption "scheduled Ludusavi backups for game servers";
-
-      schedule = lib.mkOption {
-        type = lib.types.str;
-        default = "*-*-* 00,12:00:00";
-        description = "systemd OnCalendar schedule for Ludusavi backups";
-      };
-
-      path = lib.mkOption {
-        type = lib.types.str;
-        default = "${ludusaviStateDir}/backup";
-        description = "Directory in which Ludusavi stores game server backups";
-      };
 
       games = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -73,7 +62,7 @@ in
     lib.mkMerge [
       (lib.mkIf cfg.ludusavi.enable {
         system.activationScripts.gameserver-ludusavi-config = lib.stringAfter [ "var" ] ''
-          mkdir -p "${ludusaviStateDir}" "${cfg.ludusavi.path}"
+          mkdir -p "${ludusaviStateDir}" "${ludusaviBackupPath}"
           install -m 0644 ${ludusaviConfigFile} "${ludusaviConfigPath}"
         '';
 
@@ -81,7 +70,7 @@ in
           description = "Back up game server saves with Ludusavi";
 
           preStart = ''
-            mkdir -p "${ludusaviStateDir}" "${cfg.ludusavi.path}"
+            mkdir -p "${ludusaviStateDir}" "${ludusaviBackupPath}"
             install -m 0644 ${ludusaviConfigFile} "${ludusaviConfigPath}"
           '';
 
@@ -99,7 +88,7 @@ in
           description = "Run game server Ludusavi backups on a schedule";
           wantedBy = [ "timers.target" ];
           timerConfig = {
-            OnCalendar = cfg.ludusavi.schedule;
+            OnCalendar = "*-*-* 00,12:00:00";
             Persistent = true;
           };
         };
