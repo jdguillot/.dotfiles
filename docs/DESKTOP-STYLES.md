@@ -128,8 +128,8 @@ and one catalog line in `home/modules/features/dank/plugins.nix`.
 
 `tack update dms-plugin-<name>` moves one forward, `tack update dms` the
 set; the GUI's own "update plugin" no longer applies, since the source is a
-read-only store path. `plugins.exclude` drops a catalog entry on a host, `plugins.extra`
-adds one without touching the catalog.
+read-only store path. The catalog is the whole set: every dank home gets all
+of it.
 
 The first switch after this hands the paths over: any real directory (or
 `.repos` symlink) DMS had installed is renamed to `<id>.pre-nix-bak`, and
@@ -238,7 +238,7 @@ So the repo tracks `settings.json`, via
 - `dank-capture` copies the live file into the checkout, `jq -S`-sorted so a
   save doesn't reshuffle the diff. It writes the working tree and never
   commits — changes surface in `git status` for you to review.
-- With `features.dank.capture.watch` (default on) a systemd user path unit
+- A systemd user path unit
   runs it whenever DMS saves, five seconds after the last write so a slider
   drag produces one snapshot rather than a dozen.
 - On a fresh home, activation seeds `settings.json` from the tracked copy if

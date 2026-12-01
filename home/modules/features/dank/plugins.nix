@@ -7,7 +7,6 @@
 
 let
   cfg = config.cyberfighter.features.dank;
-  plugins = cfg.plugins;
 
   # Plugin repos are pinned in .tack/pins.toml (group `dms`), not flake.lock;
   # move one forward with `tack update <name>`, or all with `tack update dms`.
@@ -33,17 +32,15 @@ let
     typingSounds = sources.dms-plugin-typing-sounds;
   };
 
-  selected = lib.filterAttrs (name: _: !(lib.elem name plugins.exclude)) (catalog // plugins.extra);
-
   pluginDir = "${config.xdg.configHome}/DankMaterialShell/plugins";
   pluginSettings = "${config.xdg.configHome}/DankMaterialShell/plugin_settings.json";
   lockFile = "${config.xdg.configHome}/DankMaterialShell/plugins.lock.json";
 
-  managed = builtins.toJSON (lib.attrNames selected);
+  managed = builtins.toJSON (lib.attrNames catalog);
 
   # Every managed plugin starts enabled; whatever the live file already says
   # wins, so a GUI toggle or a plugin's own settings survive a switch.
-  defaults = builtins.toJSON (lib.mapAttrs (_: _: { enabled = true; }) selected);
+  defaults = builtins.toJSON (lib.mapAttrs (_: _: { enabled = true; }) catalog);
 
   # DMS's plugin manager cloned these into plugins/<id>, or symlinked them
   # out of plugins/.repos for the monorepo ones. Home Manager refuses to
@@ -91,33 +88,13 @@ let
   };
 in
 {
-  options.cyberfighter.features.dank.plugins = {
-    enable = lib.mkEnableOption "the pinned DMS plugin set" // {
-      default = true;
-    };
-
-    exclude = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      example = [ "typingSounds" ];
-      description = "Catalog entries to leave out, by plugin id.";
-    };
-
-    extra = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.either lib.types.path lib.types.str);
-      default = { };
-      example = lib.literalExpression ''{ myPlugin = "''${sources.my-plugin}"; }'';
-      description = "Extra plugins (plugin id → source directory), merged over the catalog.";
-    };
-  };
-
-  config = lib.mkIf (cfg.enable && plugins.enable) {
+  config = lib.mkIf cfg.enable {
     # Deploys ~/.config/DankMaterialShell/plugins/<id> as a store symlink per
     # plugin. plugin_settings.json is deliberately left unmanaged: DMS turns
     # it into a read-only symlink as soon as any plugin declares `settings`,
     # and it is also where plugins keep API tokens, which have no business
     # in a public repo. Enablement is seeded on activation instead.
-    programs.dank-material-shell.plugins = lib.mapAttrs (_: src: { inherit src; }) selected;
+    programs.dank-material-shell.plugins = lib.mapAttrs (_: src: { inherit src; }) catalog;
 
     home.activation = {
       dankPluginsTakeover = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''

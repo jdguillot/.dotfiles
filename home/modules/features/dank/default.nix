@@ -19,6 +19,10 @@ let
   # repo tracks this file and never the fragments. Deliberately not
   # session.json — that holds location, launcher history and other local
   # state that has no business in a public repo.
+  # Checkout to mirror settings into (ignored when absent), and the path in
+  # it that receives the snapshot.
+  captureRepo = "${config.home.homeDirectory}/.dotfiles";
+  captureTarget = "home/modules/features/dank/settings.json";
   captureScript = pkgs.writeShellApplication {
     name = "dank-capture";
     runtimeInputs = [
@@ -26,8 +30,8 @@ let
       pkgs.coreutils
     ];
     text = ''
-      repo="${cfg.capture.repo}"
-      target="$repo/${cfg.capture.target}"
+      repo="${captureRepo}"
+      target="$repo/${captureTarget}"
       live="${liveSettings}"
 
       # Hosts without a checkout (deploy-rs targets) have nothing to mirror.
@@ -50,7 +54,7 @@ let
       fi
 
       mv "$target.tmp" "$target"
-      echo "dank-capture: updated ${cfg.capture.target} — review and commit it."
+      echo "dank-capture: updated ${captureTarget} — review and commit it."
     '';
   };
 in
@@ -72,44 +76,10 @@ in
     };
 
     apps = {
-      monitor =
-        lib.mkEnableOption "dgop, the system monitor behind DMS's CPU/memory widgets and process list"
-        // {
-          default = true;
-        };
       search = lib.mkEnableOption "dsearch, the indexed filesystem search daemon";
       calendar = lib.mkEnableOption "dcal (DankCalendar), the calendar app and its CalDAV sync";
     };
 
-    capture = {
-      enable =
-        lib.mkEnableOption "mirroring DMS settings back into the dotfiles checkout when they change"
-        // {
-          default = true;
-        };
-
-      repo = lib.mkOption {
-        type = lib.types.str;
-        default = "${config.home.homeDirectory}/.dotfiles";
-        description = "Checkout to mirror settings into. Ignored when absent.";
-      };
-
-      target = lib.mkOption {
-        type = lib.types.str;
-        default = "home/modules/features/dank/settings.json";
-        description = "Path within the checkout that receives the settings snapshot.";
-      };
-
-      watch = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = ''
-          Run dank-capture automatically when DMS saves its settings, via a
-          systemd user path unit. It only writes the working tree — never
-          commits — so changes show up in `git status` for review.
-        '';
-      };
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -121,7 +91,7 @@ in
     programs.dank-material-shell = {
       enable = true;
       systemd.enable = true;
-      enableSystemMonitoring = cfg.apps.monitor; # gates the Mod+M binding
+      enableSystemMonitoring = true; # gates the Mod+M binding
       enableDynamicTheming = true; # matugen wallpaper theming
       package = lib.mkIf (cfg.extraQtPackages != [ ]) (
         dmsPkgs.dms-shell.override { inherit (cfg) extraQtPackages; }
@@ -161,7 +131,8 @@ in
     home.packages = [
       captureScript
     ]
-    ++ lib.optional cfg.apps.monitor inputs.dgop.packages.${pkgs.stdenv.hostPlatform.system}.dgop;
+    # dgop: the system monitor behind the CPU/memory widgets and process list.
+    ++ [ inputs.dgop.packages.${pkgs.stdenv.hostPlatform.system}.dgop ];
 
     programs.dsearch.enable = cfg.apps.search;
 
@@ -181,13 +152,15 @@ in
       ''
     );
 
-    systemd.user.paths.dank-capture = lib.mkIf (cfg.capture.enable && cfg.capture.watch) {
+    # Mirrors the working tree only -- never commits -- so changes show up in
+    # `git status` for review.
+    systemd.user.paths.dank-capture = {
       Unit.Description = "Watch DMS settings for changes";
       Path.PathChanged = liveSettings;
       Install.WantedBy = [ "default.target" ];
     };
 
-    systemd.user.services.dank-capture = lib.mkIf (cfg.capture.enable && cfg.capture.watch) {
+    systemd.user.services.dank-capture = {
       Unit.Description = "Mirror DMS settings into the dotfiles checkout";
       Service = {
         Type = "oneshot";
