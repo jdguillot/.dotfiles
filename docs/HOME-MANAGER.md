@@ -97,7 +97,7 @@ Notes:
 | --- | --- | --- |
 | `shell.zsh` | `enable` (default on) | primary interactive-shell module in this repo: lazy compinit, autosuggestions, syntax highlighting, oh-my-zsh (`git`, `fzf`, `gh`), fastfetch on startup |
 | `shell.fish` | `enable` | enables Fish-specific config and hooks |
-| `shell.starship` | `enable`, `useDefaultConfig`, `extraSettings` | Starship prompt setup |
+| `shell.starship` | `enable` (default on) | Starship prompt from the module's native `starship.toml` |
 
 Notes:
 

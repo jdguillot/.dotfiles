@@ -37,7 +37,6 @@
 
       shell = {
         fish.enable = true;
-        starship.enable = true;
       };
 
       editor = {

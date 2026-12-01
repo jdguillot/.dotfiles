@@ -15,7 +15,6 @@
       };
 
       shell = {
-        starship.enable = true;
       };
 
       editor = {
