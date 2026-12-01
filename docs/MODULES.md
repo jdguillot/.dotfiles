@@ -100,6 +100,7 @@ Key options:
 - `cyberfighter.system.extraGroups`
 - `cyberfighter.system.stateVersion`
 - `cyberfighter.system.bootloader.type`
+- `cyberfighter.system.bootloader.secureBoot`
 - `cyberfighter.system.bootloader.configurationLimit`
 - `cyberfighter.system.bootloader.luksDevice`
 
@@ -123,10 +124,11 @@ than a combination.
 | --- | --- |
 | `systemd-boot` | Default for everything. No Secure Boot. |
 | `lanzaboote` | Secure Boot wanted. Kernel, initrd and cmdline are packed into one signed image the firmware verifies directly, which is also what TPM-sealed LUKS unlocking is built on. Costs ESP space: every generation carries its own copy of the initrd, hence the built-in `configurationLimit = 10`. |
-| `limine` | Useful when a menu that can chainload another OS across disks matters -- systemd-boot only discovers Windows on its own ESP. Installed unsigned here. |
+| `limine` | Secure Boot optional, and useful when a menu that can chainload another OS across disks matters -- systemd-boot only discovers Windows on its own ESP. Signing is opt-in via `secureBoot`; the chain is signed loader -> config hash enrolled into it -> checksummed kernel/initrd, rather than a firmware-verified unified image. |
 | `none` | WSL and containers, where NixOS does not own the boot process. |
 
-`lanzaboote` expects an sbctl PKI at `/var/lib/sbctl`, so on a new host run
+`secureBoot` is implied by `lanzaboote` and rejected for `systemd-boot`. Either
+way it expects an sbctl PKI at `/var/lib/sbctl`, so on a new host run
 `sbctl create-keys` before the first switch, then
 `sbctl enroll-keys --microsoft` before turning Secure Boot on in firmware --
 the Microsoft keys keep Windows bootable and let signed option ROMs (e.g. an

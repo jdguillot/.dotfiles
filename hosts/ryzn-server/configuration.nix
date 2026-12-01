@@ -20,7 +20,7 @@
     system = {
       extraGroups = [ "docker" ];
 
-      # Secure Boot stays on for the Windows dual-boot.
+      # Secure Boot stays on for the Windows dual-boot; implies secureBoot.
       bootloader.type = "lanzaboote";
     };
 

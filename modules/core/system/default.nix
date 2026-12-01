@@ -53,11 +53,27 @@ in
 
           - `systemd-boot`: the plain EFI stub loader.
           - `lanzaboote`: signed unified kernel images. Secure Boot is the
-            entire point of it.
+            entire point of it, so `secureBoot` is implied.
           - `limine`: themeable menu, chainloads other OSes across disks, and
-            uses far less ESP space than unified kernel images. Unsigned.
+            uses far less ESP space than unified kernel images. Boots fine
+            unsigned; set `secureBoot` to sign it.
           - `none`: nothing is installed. Correct for WSL and containers,
             where NixOS does not own the boot process.
+        '';
+      };
+
+      secureBoot = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.bootloader.type == "lanzaboote";
+        defaultText = lib.literalExpression ''config.cyberfighter.system.bootloader.type == "lanzaboote"'';
+        description = ''
+          Sign the boot chain with the sbctl PKI in /var/lib/sbctl, so the
+          firmware will load it with Secure Boot enabled.
+
+          Run `sbctl create-keys` on the host before the first switch, and
+          `sbctl enroll-keys --microsoft` before turning Secure Boot on --
+          the Microsoft keys are what keep Windows bootable and let signed
+          option ROMs (e.g. an NVIDIA GPU) initialise.
         '';
       };
 
@@ -136,8 +152,12 @@ in
           efiSupport = true;
           # Cheap here: limine stores plain files, not per-generation images.
           maxGenerations = cfg.bootloader.configurationLimit;
-          # `init=/bin/sh` at the menu, with no sd-stub equivalent to ignore it.
+          # `init=/bin/sh` at the menu, exploitable even with Secure Boot on
+          # (no sd-stub equivalent); the module refuses secureBoot with it.
           enableEditor = false;
+          # Signs the limine binary, hashes limine.conf into it, and turns on
+          # fatal checksum validation for the kernel and initrd it loads.
+          secureBoot.enable = cfg.bootloader.secureBoot;
         };
       })
 
@@ -147,7 +167,9 @@ in
       })
     ];
 
-    environment.systemPackages = lib.mkIf (cfg.bootloader.type == "lanzaboote") [ pkgs.sbctl ];
+    environment.systemPackages = lib.mkIf (
+      cfg.bootloader.type == "lanzaboote" || cfg.bootloader.type == "limine"
+    ) [ pkgs.sbctl ];
 
     users.defaultUserShell = pkgs.zsh;
     programs.zsh.enable = true;
@@ -164,5 +186,21 @@ in
     ];
 
     nixpkgs.config.allowUnfree = true;
+
+    assertions = [
+      {
+        assertion =
+          cfg.bootloader.secureBoot
+          -> (builtins.elem cfg.bootloader.type [
+            "lanzaboote"
+            "limine"
+          ]);
+        message = "cyberfighter.system.bootloader.secureBoot requires bootloader.type to be \"lanzaboote\" or \"limine\"; systemd-boot cannot sign its own boot chain.";
+      }
+      {
+        assertion = (cfg.bootloader.type == "lanzaboote") -> cfg.bootloader.secureBoot;
+        message = "cyberfighter.system.bootloader.type = \"lanzaboote\" always signs the boot chain; secureBoot cannot be disabled for it.";
+      }
+    ];
   };
 }
