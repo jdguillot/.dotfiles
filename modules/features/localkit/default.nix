@@ -43,11 +43,27 @@ let
 
   secretPath = lib.optionalString sopsEnabled config.sops.secrets.${cfg.secrets.envSecret}.path;
 
-  prepare = pkgs.writeShellScript "localkit-prepare" ''
-    set -euo pipefail
-    umask 077
-    ${pkgs.coreutils}/bin/install -m 0400 ${secretPath} ${runtimeEnv}
-  '';
+  docker = "${config.virtualisation.docker.package}/bin/docker";
+
+  prepare = pkgs.writeShellScript "localkit-prepare" (
+    ''
+      set -euo pipefail
+      umask 077
+      tmp=$(${pkgs.coreutils}/bin/mktemp ${runtimeEnv}.XXXXXX)
+      ${pkgs.coreutils}/bin/cat ${secretPath} > "$tmp"
+    ''
+    # Trust traefik's X-Forwarded-* headers, or the panel builds http:// URLs
+    # on its https page and the browser blocks them. Read live: docker picks
+    # the network's subnet.
+    + lib.optionalString routed ''
+      subnets=$(${docker} network inspect ${traefikCfg.network} --format '{{range .IPAM.Config}}{{.Subnet}},{{end}}')
+      printf '\nTRUSTED_PROXIES=%s\n' "$subnets" >> "$tmp"
+    ''
+    + ''
+      ${pkgs.coreutils}/bin/chmod 0400 "$tmp"
+      ${pkgs.coreutils}/bin/mv "$tmp" ${runtimeEnv}
+    ''
+  );
 in
 {
   options.cyberfighter.features.localkit = {
