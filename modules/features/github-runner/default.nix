@@ -13,6 +13,9 @@
 let
   cfg = config.cyberfighter.features.github-runner;
 
+  # Runner name on GitHub, and the `github-runner-<name>` unit suffix.
+  name = config.networking.hostName;
+
   usesSopsToken = cfg.tokenFile == null;
   effectiveTokenFile =
     if usesSopsToken then config.sops.secrets.${cfg.secrets.token}.path else cfg.tokenFile;
@@ -20,9 +23,9 @@ let
   # count > 1 fans out into suffixed units.
   unitNames =
     if cfg.count == 1 then
-      [ "github-runner-${cfg.name}" ]
+      [ "github-runner-${name}" ]
     else
-      map (n: "github-runner-${cfg.name}-${toString n}") (lib.range 1 cfg.count);
+      map (n: "github-runner-${name}-${toString n}") (lib.range 1 cfg.count);
 in
 {
   options.cyberfighter.features.github-runner = {
@@ -34,32 +37,10 @@ in
       description = "Repository (or org) URL the runner registers with; must match the token's scope.";
     };
 
-    name = lib.mkOption {
-      type = lib.types.str;
-      default = config.networking.hostName;
-      description = "Runner name on GitHub, and the `github-runner-<name>` unit suffix.";
-    };
-
     count = lib.mkOption {
       type = lib.types.ints.positive;
       default = 1;
       description = "Concurrent runner instances; matrix jobs run in parallel up to this many.";
-    };
-
-    ephemeral = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        One job per registration, state wiped in between, re-registered via
-        the PAT. The safe setting for a runner a public repo can reach; only
-        turn it off for a private repo that wants warm workdirs.
-      '';
-    };
-
-    extraLabels = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "nixos" ];
-      description = "Labels for `runs-on` targeting, on top of GitHub's defaults (self-hosted, Linux, X64).";
     };
 
     extraPackages = lib.mkOption {
@@ -113,14 +94,13 @@ in
       };
     };
 
-    services.github-runners.${cfg.name} = {
+    services.github-runners.${name} = {
       enable = true;
-      inherit (cfg)
-        url
-        ephemeral
-        extraLabels
-        count
-        ;
+      inherit (cfg) url count;
+      # One job per registration, state wiped in between: the safe setting
+      # for a runner a public repo can reach.
+      ephemeral = true;
+      extraLabels = [ "nixos" ];
       tokenFile = effectiveTokenFile;
       # A stale registration under this name (crash, reinstall) would
       # otherwise block startup.
@@ -143,10 +123,8 @@ in
     # Never stopped by a switch: that cancels the job in flight (SIGINT, exit
     # 130), and CI's deploy job waits through this host's own switch. An
     # ephemeral runner restarts after every job and picks up the new unit then.
-    systemd.services = lib.mkIf cfg.ephemeral (
-      lib.genAttrs unitNames (_: {
-        restartIfChanged = false;
-      })
-    );
+    systemd.services = lib.genAttrs unitNames (_: {
+      restartIfChanged = false;
+    });
   };
 }

@@ -24,24 +24,10 @@ in
       description = "Desktop applications";
     };
 
-    firefox = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Enable Firefox browser";
-      };
-
-      package = lib.mkOption {
-        type = lib.types.package;
-        default = pkgs.firefox;
-        description = "Firefox package to use";
-      };
-    };
-
-    extraPackages = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = [ ];
-      description = "Extra desktop packages to install";
+    firefox.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Enable Firefox browser";
     };
   };
 
@@ -49,27 +35,24 @@ in
     (lib.mkIf (cfg.enable && cfg.firefox.enable) {
       programs.firefox = {
         enable = true;
-        package = lib.mkDefault cfg.firefox.package;
+        package = lib.mkDefault pkgs.firefox;
       };
     })
 
     (lib.mkIf cfg.enable {
       nixpkgs.config.allowUnfree = true;
 
-      home.packages =
-        with pkgs;
-        [
-          bottles
-          super-productivity
-          vivaldi
-          qbittorrent
-          (catppuccin-kde.override {
-            flavour = [ "frappe" ];
-            accents = [ "blue" ];
-            winDecStyles = [ "modern" ];
-          })
-        ]
-        ++ cfg.extraPackages;
+      home.packages = with pkgs; [
+        bottles
+        super-productivity
+        vivaldi
+        qbittorrent
+        (catppuccin-kde.override {
+          flavour = [ "frappe" ];
+          accents = [ "blue" ];
+          winDecStyles = [ "modern" ];
+        })
+      ];
 
       # Home Manager's gtk module was never enabled, so gtk.iconTheme — set
       # to Papirus-Dark by the catppuccin module — installed nothing and

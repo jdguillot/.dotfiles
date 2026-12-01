@@ -98,7 +98,11 @@ in
       '';
     };
 
-    firefox = lib.mkEnableOption "Firefox browser";
+    firefox = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Firefox browser";
+    };
   };
 
   config = lib.mkIf cfg.enable (

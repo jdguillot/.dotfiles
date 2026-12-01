@@ -11,7 +11,6 @@ in
 {
   imports = [
     ./lazyvim/default.nix
-    ./micro/default.nix
     ./zed/default.nix
   ];
 
@@ -25,8 +24,11 @@ in
     # Selectors only; deeper configuration goes straight to the upstream
     # programs.* options (everything here is mkDefault).
     vim.enable = lib.mkEnableOption "Vim editor";
-    neovim.enable = lib.mkEnableOption "Neovim editor";
-    vscode.enable = lib.mkEnableOption "VSCode configuration";
+    neovim.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Neovim editor";
+    };
   };
 
   config = lib.mkMerge [
@@ -56,10 +58,6 @@ in
         withRuby = lib.mkDefault false;
         withPython3 = lib.mkDefault false;
       };
-    })
-
-    (lib.mkIf (cfg.enable && cfg.vscode.enable) {
-      programs.vscode.enable = true;
     })
   ];
 }

@@ -30,7 +30,6 @@ in
           desktop.enable = lib.mkDefault true;
           graphics.enable = lib.mkDefault true;
           sound.enable = lib.mkDefault true;
-          printing.enable = lib.mkDefault false;
           networking.networkmanager = lib.mkDefault true;
 
           flatpak.enable = lib.mkDefault true;

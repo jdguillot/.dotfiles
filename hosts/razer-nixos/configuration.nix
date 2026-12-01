@@ -13,7 +13,6 @@
     system = {
       bootloader = {
         type = "systemd-boot";
-        efiCanTouchVariables = true;
         luksDevice = "490adcca-e0d1-4876-a6c4-72a61b0652e7";
       };
 
@@ -26,14 +25,6 @@
 
     nix = {
       enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-      # 8 cores / 15G RAM: parallel Rust derivations at `auto` page the
-      # desktop out (idle sched only protects CPU/IO, not memory).
-      maxJobs = 2;
-      daemonMemoryHigh = "10G";
 
       # Offload heavy builds to ryzn-server (30G RAM) over Tailscale SSH --
       # tailnet ACLs are the auth, no key material; cyberfighter is already
@@ -43,7 +34,7 @@
           hostName = "ryzn-server";
           sshUser = "cyberfighter";
           systems = [ "x86_64-linux" ];
-          # Separate from the local maxJobs above. Not higher: its 6 cores
+          # Separate from the local max-jobs below. Not higher: its 6 cores
           # also carry the four CI runners.
           maxJobs = 4;
           speedFactor = 2;
@@ -66,7 +57,6 @@
       desktop = {
         environment = "niri";
         displayManager = "greetd";
-        firefox = true;
       };
 
       graphics = {
@@ -86,7 +76,6 @@
       # Opens 1714-1764 for the daemon that the cyberfighter home runs.
       kdeconnect.enable = true;
       helixnotes.enable = true;
-      printing.enable = true;
 
       onepassword.enable = true;
 
@@ -96,10 +85,10 @@
       # opens, v4l2 DQBUF never returns; only reproducible inside gazed) --
       # reported upstream. rgb pinned to the v4l2 node because the PipeWire
       # "primary" path needs a user session the greeter won't have.
-      # IR node when re-enabling: irCamera = "usb:13d3:56d5".
+      # IR when re-enabling: services.gaze.settings.cameras gets
+      # ir = "usb:13d3:56d5" and emitter_enabled = true.
       gaze = {
         enable = true;
-        gui = true;
         rgbCamera = "/dev/video0";
       };
 
@@ -119,14 +108,7 @@
         secrets.authKey = "tailscale-authkey";
       };
 
-      security.firejail = true;
-
       vpn.pia.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
     };
 
     filesystems.truenas = {
@@ -148,6 +130,12 @@
     };
   };
 
+  # 8 cores / 15G RAM: parallel Rust derivations at `auto` page the
+  # desktop out (idle sched only protects CPU/IO, not memory). MemoryHigh
+  # makes the kernel reclaim from the build cgroup before the session.
+  nix.settings.max-jobs = 2;
+  systemd.services.nix-daemon.serviceConfig.MemoryHigh = "10G";
+
   # Compressed-RAM swap; outranks the disk partition (prio 5 vs -2), which
   # stays as overflow. Paging survives builds without going through the SSD.
   zramSwap.enable = true;
@@ -157,6 +145,9 @@
   # key this file used to pin by hand.
 
   programs.fish.enable = true;
+  services.gaze.gui.enable = true;
+  services.printing.enable = true;
+  programs.firejail.enable = true;
   boot = {
     initrd = {
       systemd.tpm2.enable = true;

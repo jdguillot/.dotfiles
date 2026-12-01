@@ -13,19 +13,10 @@
   cyberfighter = {
 
     system = {
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
     };
 
-    nix = {
-      enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-    };
+    nix.enableDevenv = true;
 
     packages.extraPackages = with pkgs; [
       google-chrome
@@ -42,14 +33,10 @@
     ];
 
     features = {
-      desktop = {
-        environment = "plasma6";
-        firefox = true;
-      };
+      desktop.environment = "plasma6";
 
       ssh.enable = true;
       fonts.enable = true;
-      printing.enable = true;
 
       bluetooth.enable = true;
 
@@ -69,11 +56,7 @@
         ];
       };
 
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-        deployUserAgeKey = true;
-      };
+      sops.deployUserAgeKey = true;
 
     };
   };
@@ -92,6 +75,7 @@
   '';
 
   virtualisation.waydroid.enable = true;
+  services.printing.enable = true;
 
   # Plasma turns fwupd on for Discover. Secure Boot is off here so the dbx
   # revocation list is inert, and this coreboot NVRAM cannot fit a larger one

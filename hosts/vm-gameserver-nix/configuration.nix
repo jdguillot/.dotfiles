@@ -1,7 +1,7 @@
 # Game server VM running on the thkpd-pve1 Proxmox hypervisor (VM 101,
 # 6 cores, 12G — raised from 8G on 2026-09-06 after the Astroneer server
 # grew past it and the VM thrashed itself unreachable; the server's own
-# ceiling is `gameserver.astroneer.memoryMax`).
+# ceiling is the 6G `MemoryMax` in the astroneer module).
 # Hosts an Astroneer dedicated server via AstroTuxLauncher (Wine-based launcher)
 {
   inputs,
@@ -20,16 +20,8 @@
 
   cyberfighter = {
     system = {
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
     };
-
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
 
     packages = {
       includeBase = true;
@@ -39,18 +31,9 @@
     };
 
     features = {
-      ssh = {
-        enable = true;
-        passwordAuth = false;
-        permitRootLogin = "no";
-      };
+      ssh.enable = true;
 
       tailscale.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
 
       gameserver = {
         enable = true;
@@ -59,8 +42,6 @@
         astroneer = {
           enable = true;
           serverName = "vm-gameserver-playit";
-          maxPlayers = 8;
-          autoSaveInterval = 900;
           openFirewall = true;
           gamePort = 10806;
           secrets = {
@@ -70,6 +51,11 @@
         };
       };
     };
+  };
+
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "no";
   };
 
   services.playit = {

@@ -13,7 +13,6 @@
 
     ./features/ai/default.nix
     ./features/attic/default.nix
-    ./features/auto-reboot/default.nix
     ./features/cloudflared/default.nix
     ./features/compose/default.nix
     ./features/deptui-agent/default.nix
@@ -21,7 +20,6 @@
     ./features/sound/default.nix
     ./features/fonts/default.nix
     ./features/networking/default.nix
-    ./features/printing/default.nix
     ./features/ssh/default.nix
     ./features/sops/default.nix
     ./features/graphics/default.nix
@@ -41,8 +39,6 @@
     ./features/gaze/default.nix
     ./features/vscode/default.nix
     ./features/vpn/default.nix
-    ./features/security/default.nix
-    ./features/wine/default.nix
     ./features/proxmox/default.nix
     ./features/cachix/default.nix
     ./features/1password/default.nix

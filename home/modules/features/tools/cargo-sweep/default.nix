@@ -11,24 +11,6 @@ in
   options.cyberfighter.features.tools.cargoSweep = {
     enable = lib.mkEnableOption "scheduled cargo-sweep of stale Rust build output";
 
-    paths = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "${config.home.homeDirectory}/projects" ];
-      defaultText = lib.literalExpression ''[ "''${config.home.homeDirectory}/projects" ]'';
-      description = "Directories searched recursively for Cargo target folders.";
-    };
-
-    days = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 14;
-      description = "Remove build artifacts not used in this many days.";
-    };
-
-    frequency = lib.mkOption {
-      type = lib.types.str;
-      default = "weekly";
-      description = "systemd OnCalendar expression for the sweep.";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -39,9 +21,10 @@ in
       Service = {
         Type = "oneshot";
         # --time, not --installed: toolchains come from Nix, so rustup has none to report.
-        ExecStart = map (
-          path: "${lib.getExe pkgs.cargo-sweep} sweep --recursive --time ${toString cfg.days} ${path}"
-        ) cfg.paths;
+        # Artifacts unused for 14 days, anywhere under ~/projects.
+        ExecStart = [
+          "${lib.getExe pkgs.cargo-sweep} sweep --recursive --time 14 ${config.home.homeDirectory}/projects"
+        ];
         Nice = 19;
         IOSchedulingClass = "idle";
       };
@@ -50,7 +33,7 @@ in
     systemd.user.timers.cargo-sweep = {
       Unit.Description = "Scheduled cargo-sweep";
       Timer = {
-        OnCalendar = cfg.frequency;
+        OnCalendar = "weekly";
         # Catch up on runs missed while the machine (or WSL VM) was off.
         Persistent = true;
         RandomizedDelaySec = "1h";

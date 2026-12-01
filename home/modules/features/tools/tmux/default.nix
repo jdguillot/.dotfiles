@@ -19,30 +19,10 @@ let
 in
 {
   options.cyberfighter.features.tools.tmux = {
-    enable = lib.mkEnableOption "tmux terminal multiplexer";
-
-    shell = lib.mkOption {
-      type = lib.types.str;
-      default = "${pkgs.zsh}/bin/zsh";
-      description = "Default shell for tmux";
-    };
-
-    historyLimit = lib.mkOption {
-      type = lib.types.int;
-      default = 100000;
-      description = "Number of lines of history to keep";
-    };
-
-    escapeTime = lib.mkOption {
-      type = lib.types.int;
-      default = 300;
-      description = "Escape time in milliseconds";
-    };
-
-    theme = lib.mkOption {
-      type = lib.types.str;
-      default = "catppuccin_frappe";
-      description = "Tmux color theme";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "tmux terminal multiplexer";
     };
   };
 
@@ -50,7 +30,9 @@ in
     programs.tmux = {
       enable = true;
       tmuxinator.enable = true;
-      inherit (cfg) shell historyLimit escapeTime;
+      shell = "${pkgs.zsh}/bin/zsh";
+      historyLimit = 100000;
+      escapeTime = 300;
 
       plugins = with pkgs.tmuxPlugins; [
         {

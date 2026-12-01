@@ -19,20 +19,17 @@
 let
   cfg = config.cyberfighter.features.tools.claude-code;
 
-  settings =
-    lib.optionalAttrs (!cfg.remoteControl) {
-      # The hard switch: claude.ai/code, `claude remote-control`, --rc, the
-      # auto-start and the in-session toggle. `remoteControlAtStartup = false`
-      # alone would only stop it starting on its own.
-      disableRemoteControl = true;
-    }
-    // lib.optionalAttrs (!cfg.feedback) {
-      # Two separate features: the periodic session survey, and the tool that
-      # lets the model queue feedback drafts.
-      feedbackSurveyRate = 0;
-      feedbackDrafts = "off";
-    }
-    // cfg.extraSettings;
+  settings = {
+    # Remote Control off. The hard switch: claude.ai/code, `claude
+    # remote-control`, --rc, the auto-start and the in-session toggle.
+    # `remoteControlAtStartup = false` alone would only stop it starting on
+    # its own.
+    disableRemoteControl = true;
+    # Feedback off, two separate features: the periodic session survey, and
+    # the tool that lets the model queue feedback drafts.
+    feedbackSurveyRate = 0;
+    feedbackDrafts = "off";
+  };
 
   settingsFile = (pkgs.formats.json { }).generate "claude-code-settings.json" settings;
 in
@@ -44,27 +41,9 @@ in
       defaultText = lib.literalExpression "config.cyberfighter.traits.dev";
       description = "Manage Claude Code's user settings. Defaults to the host's dev trait.";
     };
-
-    remoteControl = lib.mkEnableOption "Claude Code Remote Control -- driving this session from claude.ai/code";
-
-    feedback = lib.mkEnableOption "Claude Code feedback -- the session quality survey and the model's feedback-draft tool";
-
-    extraSettings = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      example = lib.literalExpression ''{ autoCompactEnabled = false; }'';
-      description = ''
-        Further keys merged into ~/.claude/settings.json, overriding the ones
-        derived from the options above.
-
-        Only for settings that should hold on every install. Anything you
-        would rather change with `/config` should be left out -- a key
-        declared here is reasserted on the next activation.
-      '';
-    };
   };
 
-  config = lib.mkIf (cfg.enable && settings != { }) {
+  config = lib.mkIf cfg.enable {
     home.activation.claudeCodeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       claudeSettings="${config.home.homeDirectory}/.claude/settings.json"
       if [ -v DRY_RUN ]; then

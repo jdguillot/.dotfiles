@@ -14,33 +14,20 @@
 
   cyberfighter = {
     system = {
-      userDescription = "Jonathan Guillot";
 
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
 
       extraGroups = [ "docker" ];
     };
 
-    nix = {
-      enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "cyberfighter"
-      ];
-    };
+    nix.enableDevenv = true;
 
     packages.extraPackages = with pkgs; [
       # Add host-specific packages here
     ];
 
     features = {
-      desktop = {
-        environment = "plasma6"; # or "gnome", "hyprland"
-        firefox = true;
-      };
+      desktop.environment = "plasma6"; # or "gnome", "hyprland", "niri"
 
       graphics.enable = true;
 
@@ -53,11 +40,6 @@
 
       docker.enable = true;
       tailscale.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
     };
   };
 }

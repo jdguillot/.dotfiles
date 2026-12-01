@@ -1,4 +1,9 @@
-{ config, lib, hostMeta, ... }:
+{
+  config,
+  lib,
+  hostMeta,
+  ...
+}:
 
 let
   cfg = config.cyberfighter.system;
@@ -14,12 +19,6 @@ in
       description = "Username for the home environment";
     };
 
-    homeDirectory = lib.mkOption {
-      type = lib.types.str;
-      default = "/home/${cfg.username}";
-      description = "Home directory path";
-    };
-
     stateVersion = lib.mkOption {
       type = lib.types.str;
       default = hostMeta.system.stateVersion;
@@ -30,7 +29,8 @@ in
 
   config = {
     home = {
-      inherit (cfg) username homeDirectory;
+      inherit (cfg) username;
+      homeDirectory = "/home/${cfg.username}";
       stateVersion = lib.mkDefault cfg.stateVersion;
     };
   };

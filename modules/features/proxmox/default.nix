@@ -16,11 +16,16 @@
 let
   cfg = config.cyberfighter.features.proxmox;
 
+  # Cluster-replicated known_hosts every node resolves peers through.
+  knownHostsFile = "/etc/pve/priv/known_hosts";
+
   publishKnownHosts = pkgs.replaceVars ./publish-known-hosts.sh {
-    KNOWN_HOSTS = cfg.publishHostKeys.knownHostsFile;
+    KNOWN_HOSTS = knownHostsFile;
     NODE_NAME = config.networking.hostName;
     NODE_ADDR = cfg.ipAddress;
-    TIMEOUT = toString cfg.publishHostKeys.timeout;
+    # Wait for pmxcfs to mount and the node to become quorate; on expiry the
+    # unit logs and exits 0 rather than failing the boot.
+    TIMEOUT = "180";
   };
 in
 {
@@ -31,34 +36,6 @@ in
       type = lib.types.str;
       default = "192.168.0.1";
       description = "IP Address for the Proxmox Host";
-    };
-
-    publishHostKeys = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = ''
-          Publish this node's SSH host keys into the cluster known_hosts on
-          boot, under both {option}`ipAddress` and the hostname. Without it a
-          NixOS node is unreachable to its peers' cross-node calls (console,
-          migration), since nothing else populates the legacy file for it.
-        '';
-      };
-
-      knownHostsFile = lib.mkOption {
-        type = lib.types.str;
-        default = "/etc/pve/priv/known_hosts";
-        description = "Cluster-replicated known_hosts every node resolves peers through.";
-      };
-
-      timeout = lib.mkOption {
-        type = lib.types.ints.unsigned;
-        default = 180;
-        description = ''
-          Seconds to wait for pmxcfs to mount and the node to become quorate.
-          On expiry the unit logs and exits 0 rather than failing the boot.
-        '';
-      };
     };
   };
 
@@ -77,7 +54,10 @@ in
     };
 
     # NFS client support for Proxmox NFS storage
-    boot.supportedFilesystems = [ "nfs" "nfs4" ];
+    boot.supportedFilesystems = [
+      "nfs"
+      "nfs4"
+    ];
     services.rpcbind.enable = true;
 
     systemd.tmpfiles.rules = [
@@ -88,10 +68,12 @@ in
       # owns that path, so link root's instead -- PVE's cross-node SSH runs as
       # root. Not programs.ssh.knownHostsFiles: that type copies the path into
       # the store at eval time, which a runtime FUSE path cannot satisfy.
-      "L+ /root/.ssh/known_hosts - - - - ${cfg.publishHostKeys.knownHostsFile}"
+      "L+ /root/.ssh/known_hosts - - - - ${knownHostsFile}"
     ];
 
-    systemd.services.pve-publish-known-hosts = lib.mkIf cfg.publishHostKeys.enable {
+    # Under both ipAddress and the hostname. Without it a NixOS node is
+    # unreachable to its peers' cross-node calls (console, migration).
+    systemd.services.pve-publish-known-hosts = {
       description = "Publish this node's SSH host keys to the PVE cluster known_hosts";
       wantedBy = [ "multi-user.target" ];
       # sshd-keygen makes the keys; pve-cluster mounts the file they go into.

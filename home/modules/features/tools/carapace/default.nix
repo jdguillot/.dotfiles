@@ -10,31 +10,19 @@ let
 in
 {
   options.cyberfighter.features.tools.carapace = {
-    enable = lib.mkEnableOption "Carapace multi-shell completion";
-
-    enableZshIntegration = lib.mkOption {
+    enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Enable Zsh integration";
-    };
-
-    enableBashIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Enable Bash integration";
-    };
-
-    enableFishIntegration = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Enable Fish integration";
+      description = "Carapace multi-shell completion";
     };
   };
 
   config = lib.mkIf cfg.enable {
     programs.carapace = {
       enable = true;
-      inherit (cfg) enableZshIntegration enableBashIntegration enableFishIntegration;
+      enableZshIntegration = true;
+      enableBashIntegration = false;
+      enableFishIntegration = false;
     };
   };
 }

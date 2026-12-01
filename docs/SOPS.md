@@ -14,7 +14,7 @@ There are three main secret flows:
 | --- | --- |
 | `.sops.yaml` | recipient and creation-rule configuration |
 | `secrets/secrets.yaml` | shared system/host secrets |
-| `secrets/secrets_common.yaml` | shared Home Manager and identity secrets |
+| `secrets/secrets_common.yaml` | shared Home Manager and identity secrets; personal info, no credentials (the traefik module also reads its ACME email from here) |
 | `home/modules/features/ssh/ssh-hosts.yaml` | encrypted SSH host snippets for Home Manager |
 | `hosts/work-nix-wsl/100-PKROOTCA290-CA.yaml` | host-local work CA secret used by `work-nix-wsl` |
 
@@ -32,36 +32,34 @@ The NixOS wrapper lives at `modules/features/sops/`.
 
 Available options:
 
-- `cyberfighter.features.sops.enable`
-- `cyberfighter.features.sops.defaultSopsFile`
-- `cyberfighter.features.sops.sshKeyPath`
+- `cyberfighter.features.sops.enable` (on by default)
 - `cyberfighter.features.sops.deployUserAgeKey`
 
 ### What it does
 
 When enabled, the module:
 
-- points `sops.defaultSopsFile` at the configured file
-- uses the host SSH key as an `age` source via `sops.age.sshKeyPaths`
+- points `sops.defaultSopsFile` at `secrets/secrets.yaml`
+- uses the host SSH key (`/etc/ssh/ssh_host_ed25519_key`) as an `age` source via `sops.age.sshKeyPaths`
 - stores the generated machine key at `/var/lib/sops-nix/key.txt`
 - can derive a user-readable age key at `~/.config/sops/age/keys.txt` during activation when `deployUserAgeKey = true`
 
 ### Typical host usage
 
+Nothing to set: every host gets it. A host whose primary user also needs to
+decrypt adds the user key:
+
 ```nix
 {
-  cyberfighter.features.sops = {
-    enable = true;
-    defaultSopsFile = ../../secrets/secrets.yaml;
-  };
+  cyberfighter.features.sops.deployUserAgeKey = true;
 }
 ```
 
 ### Dotenv-style secrets (Hermes Agent)
 
-`cyberfighter.features.ai.hermes` expects one SOPS key holding a whole dotenv
-blob rather than a single value, because upstream merges the file into
-`$HERMES_HOME/.env`:
+Hermes (Home Manager `cyberfighter.features.hermes`, as on ryzn-server)
+expects one SOPS key holding a whole dotenv blob rather than a single value,
+because upstream merges the file into `$HERMES_HOME/.env`:
 
 ```yaml
 # secrets/secrets.yaml
@@ -70,16 +68,11 @@ hermes-env: |
   OPENROUTER_API_KEY=sk-or-...
 ```
 
-The AI module declares the `sops.secrets."hermes-env"` entry itself, so a host
-only needs `cyberfighter.features.sops.enable = true` plus
-`cyberfighter.features.ai.hermes.secrets.envSecret = "hermes-env"`. Add or edit
-the blob with `sops secrets/secrets.yaml`.
-
-A personal Hermes (Home Manager `cyberfighter.features.hermes`, as on
-ryzn-server) reads the same blob, but the host declares it: a host-key secret
-with `owner` set to the user, passed as `environmentFiles =
+The host declares the secret: a host-key secret with `owner` set to the
+user, passed to the module as `environmentFiles =
 [ "/run/secrets/hermes-env" ]`. The user's age key stays off
-`secrets/secrets.yaml`. The user gateway picks up a change at its next start.
+`secrets/secrets.yaml`. Add or edit the blob with `sops secrets/secrets.yaml`;
+the user gateway picks up a change at its next start.
 
 ### Dotenv blobs for the agent stack on ryzn-server
 
@@ -147,9 +140,8 @@ The Home Manager SSH module can read encrypted host entries from `home/modules/f
 
 Relevant SSH options:
 
-- `cyberfighter.features.ssh.enable`
+- `cyberfighter.features.ssh.enable` (on by default)
 - `cyberfighter.features.ssh.onepass`
-- `cyberfighter.features.ssh.extraConfig`
 - `cyberfighter.features.ssh.hosts`
 
 Example:
@@ -157,7 +149,6 @@ Example:
 ```nix
 {
   cyberfighter.features.ssh = {
-    enable = true;
     onepass = true;
     hosts = [
       "thkpd-pve1"
@@ -309,7 +300,7 @@ For Home Manager SSH entries, also confirm that:
 
 - the alias exists in `home/modules/features/ssh/ssh-hosts.yaml`
 - the alias is listed in `cyberfighter.features.ssh.hosts`
-- `cyberfighter.features.ssh.enable = true`
+- `cyberfighter.features.ssh.enable` has not been turned off
 
 ## Further reading
 

@@ -10,29 +10,17 @@ let
 in
 {
   options.cyberfighter.features.shell.starship = {
-    enable = lib.mkEnableOption "Starship cross-shell prompt";
-
-    useDefaultConfig = lib.mkOption {
+    enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Use the default starship.toml configuration file";
-    };
-
-    extraSettings = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      description = "Extra settings to merge with the default configuration";
+      description = "Starship cross-shell prompt";
     };
   };
 
   config = lib.mkIf cfg.enable {
     programs.starship = {
       enable = true;
-      settings =
-        if cfg.useDefaultConfig then
-          (with builtins; fromTOML (readFile ./starship.toml)) // cfg.extraSettings
-        else
-          cfg.extraSettings;
+      settings = with builtins; fromTOML (readFile ./starship.toml);
     };
   };
 }

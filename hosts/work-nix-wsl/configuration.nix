@@ -24,10 +24,6 @@ in
 
     nix = {
       enableDevenv = true;
-      trustedUsers = [
-        "root"
-        "jdguillot"
-      ];
       # Ensure all nix clients (including sudo) use the work CA bundle
       extraOptions = "ssl-cert-file = /etc/ssl/certs/ca-bundle-with-work.crt";
     };
@@ -64,7 +60,6 @@ in
         # programs here breaks networking for every distro. Keep it off the shared
         # stack (routes AND resolv.conf — /etc/resolv.conf is literally an inode at
         # /mnt/wsl/resolv.conf visible from every WSL distro):
-        useRoutingFeatures = "none"; # no subnet/exit-node route programming (table 52)
         acceptRoutes = true; # don't pull others' subnet routes into the shared stack
         acceptDns = false; # don't overwrite the shared /etc/resolv.conf
         # (WSL bypasses MagicDNS entirely — nameservers are set here, not via Tailscale)
@@ -74,12 +69,14 @@ in
 
       vscode.enable = true;
 
-      sops.enable = true;
       ssh.enable = true;
     };
   };
 
   services.vscode-server.enable = false;
+
+  # No subnet/exit-node route programming (table 52) on the shared WSL stack.
+  services.tailscale.useRoutingFeatures = "none";
 
   wsl = {
     enable = true;

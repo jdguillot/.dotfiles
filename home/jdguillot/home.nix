@@ -23,7 +23,6 @@
       # Git, shell, editor, and tools are enabled by default
 
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [
           "WorkOnlogic"
@@ -37,30 +36,13 @@
 
       shell = {
         fish.enable = true;
-        starship.enable = true;
-        zsh.enable = true;
       };
 
-      editor = {
-        neovim.enable = true;
-        lazyvim.enable = true;
-      };
-
-      desktop = {
-        firefox = {
-          enable = true;
-          package = pkgs.firefox;
-        };
-      };
+      desktop.firefox.enable = true;
 
       tools = {
-        btop.enable = true;
-        lazygit.enable = true;
         mc.enable = true;
-        tmux.enable = true;
         zellij.enable = true;
-        carapace.enable = true;
-        yazi.enable = true;
         direnv.enable = true;
         cargoSweep.enable = true;
 

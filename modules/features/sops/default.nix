@@ -7,21 +7,14 @@
 
 let
   cfg = config.cyberfighter.features.sops;
+  sshKeyPath = "/etc/ssh/ssh_host_ed25519_key";
 in
 {
   options.cyberfighter.features.sops = {
-    enable = lib.mkEnableOption "SOPS secrets management";
-
-    defaultSopsFile = lib.mkOption {
-      type = lib.types.path;
-      default = ../../../secrets/secrets.yaml;
-      description = "Default SOPS secrets file";
-    };
-
-    sshKeyPath = lib.mkOption {
-      type = lib.types.str;
-      default = "/etc/ssh/ssh_host_ed25519_key";
-      description = "SSH key path for SOPS";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "SOPS secrets management, decrypting with the host SSH key";
     };
 
     deployUserAgeKey = lib.mkEnableOption "derive an age key from the SSH host key and write it to the primary user's sops age key path during system activation";
@@ -29,10 +22,10 @@ in
 
   config = lib.mkIf (cfg.enable && builtins.pathExists ../../../secrets/secrets.yaml) {
     sops = {
-      inherit (cfg) defaultSopsFile;
+      defaultSopsFile = ../../../secrets/secrets.yaml;
       validateSopsFiles = false;
       age = {
-        sshKeyPaths = [ cfg.sshKeyPath ];
+        sshKeyPaths = [ sshKeyPath ];
         keyFile = "/var/lib/sops-nix/key.txt";
         generateKey = true;
       };
@@ -50,7 +43,7 @@ in
           if [[ ! -f ${homeDir}/.config/sops/age/keys.txt ]]; then
             ${lib.getExe' pkgs.ssh-to-age "ssh-to-age"} \
               -private-key \
-              -i ${cfg.sshKeyPath} \
+              -i ${sshKeyPath} \
               -o ${homeDir}/.config/sops/age/keys.txt
           fi
           chmod 700 ${homeDir}/.config/sops/age

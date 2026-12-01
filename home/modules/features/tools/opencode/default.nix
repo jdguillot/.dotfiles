@@ -36,8 +36,13 @@ let
       jq
     ];
     runtimeEnv = {
-      TIMEOUT = toString cfg.ollama.timeout;
-      SERVER_CONTEXT = toString cfg.ollama.contextLength;
+      # Seconds per Ollama API request.
+      TIMEOUT = "10";
+      # Cap for each synced model's `limit.context`; must match the serving
+      # window of the Ollama server in opencode.json (ai.ollama.contextLength
+      # on ryzn-server). /api/show reports the architectural maximum instead,
+      # and with that opencode never auto-compacts: sessions just stop.
+      SERVER_CONTEXT = "262144";
     };
     text = builtins.readFile ./sync-ollama-models.sh;
   };
@@ -51,13 +56,6 @@ in
       default = config.cyberfighter.traits.dev;
       defaultText = lib.literalExpression "config.cyberfighter.traits.dev";
       description = "Enable OpenCode, a code editor for developers. Defaults to the host's dev trait.";
-    };
-
-    theme = lib.mkOption {
-      type = lib.types.str;
-      # Default theme has to be this custom one for now because the system theme isn't working in my tmux
-      default = "catppuccin-frappe-term";
-      description = "OpenCode color theme (optional).";
     };
 
     remoteProvider = {
@@ -74,49 +72,6 @@ in
       };
     };
 
-    ollama = {
-      syncModels = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = ''
-          Populate the `ollama` provider's model list by querying the server
-          named in `provider.ollama.options.baseURL` (see opencode.json).
-
-          opencode cannot discover models from an openai-compatible provider
-          itself, so the list is refreshed on activation and by running
-          `opencode-sync-ollama-models` after an `ollama pull`. A server that
-          is down leaves the previously synced list in place.
-        '';
-      };
-
-      timeout = lib.mkOption {
-        type = lib.types.ints.positive;
-        default = 10;
-        description = "Seconds to wait on each Ollama API request.";
-      };
-
-      contextLength = lib.mkOption {
-        type = lib.types.ints.positive;
-        # The default lives here, not in the per-user home.nix files: the
-        # server this cap describes is the one hard-coded in opencode.json
-        # next door, and every home shares that file. A home that points
-        # opencode elsewhere overrides both together.
-        default = 262144;
-        description = ''
-          Cap for each synced model's `limit.context`. Must match the
-          serving window on the Ollama server this provider points at
-          (`cyberfighter.features.ai.ollama.contextLength` on that host;
-          upstream ollama's own default is 32768).
-
-          /api/show reports the model's *architectural* maximum (262144
-          for Qwen3.x), but the server loads every model with its own
-          fixed, smaller window. If opencode believes the bigger number
-          it never auto-compacts: the prompt sails past the real window
-          and generation returns 13 tokens of truncated reply -- the
-          session appears to simply stop, with no error anywhere.
-        '';
-      };
-    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -136,12 +91,14 @@ in
           # MCP servers are merged in on top by enableMcpIntegration.
           settings = lib.importJSON ./opencode.json;
 
-          tui = {
-            inherit (cfg) theme;
-          };
+          # The custom theme: the system theme does not render under tmux.
+          tui.theme = "catppuccin-frappe-term";
         };
 
-        home = lib.mkIf cfg.ollama.syncModels {
+        # opencode cannot discover models from an openai-compatible provider,
+        # so the list is refreshed on activation and by running
+        # `opencode-sync-ollama-models` after an `ollama pull`.
+        home = {
           packages = [ syncOllamaModels ];
 
           # Loaded after opencode.json, so the synced provider block wins.
@@ -162,7 +119,9 @@ in
       # nothing private lands in the store or the public repo.
       (lib.mkIf remoteReady {
         programs.opencode.settings.provider = {
-          ollama.options.baseURL = lib.mkForce "{file:${config.sops.secrets."opencode-ollama-base-url".path}}";
+          ollama.options.baseURL = lib.mkForce "{file:${
+            config.sops.secrets."opencode-ollama-base-url".path
+          }}";
           ryzn-remote.options = {
             baseURL = lib.mkForce "{file:${config.sops.secrets."opencode-ryzn-base-url".path}}";
             apiKey = lib.mkForce "{file:${config.sops.secrets."litellm-jonathan".path}}";

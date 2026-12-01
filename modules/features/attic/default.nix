@@ -27,9 +27,10 @@ in
       # and not 8090 (upsnap on thkpd-pve1).
       default = 8085;
       description = ''
-        Port atticd listens on, on all interfaces. `openFirewall` admits LAN
-        and docker-bridge traffic to it; a traefik `routes` entry with
-        `backend = "host"` puts TLS in front.
+        Port atticd listens on, on all interfaces and open in the firewall,
+        which is what lets the traefik container reach it over the docker
+        bridge; a traefik `routes` entry with `backend = "host"` puts TLS
+        in front.
       '';
     };
 
@@ -99,17 +100,6 @@ in
         `garbage-collection.default-retention-period`); null keeps
         everything forever. Individual caches can override it via
         `attic cache configure`.
-      '';
-    };
-
-    openFirewall = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Open `port` in the firewall. Covers every interface, which is what
-        lets the traefik container reach the service over the docker bridge
-        (host.docker.internal); direct LAN pulls skip TLS but still face
-        attic's own token auth for anything non-public.
       '';
     };
 
@@ -209,7 +199,7 @@ in
       cfg.localPath
     ];
 
-    networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
+    networking.firewall.allowedTCPPorts = [ cfg.port ];
 
     # The push/pull CLI, plus the server's admin CLI is already wrapped as
     # `atticd-atticadm` by the upstream module (make tokens, create caches).

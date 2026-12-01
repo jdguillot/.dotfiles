@@ -8,14 +8,14 @@
 let
   cfg = config.cyberfighter.features.helixnotes;
   syncthingCfg = config.cyberfighter.features.syncthing;
+  # The daemon's user and data dir, as the syncthing module set them.
+  syncthingSvc = config.services.syncthing;
   knownDevices = builtins.attrNames config.services.syncthing.settings.devices;
   unknownDevices = lib.subtractLists knownDevices cfg.syncthing.devices;
 in
 {
   options.cyberfighter.features.helixnotes = {
     enable = lib.mkEnableOption "HelixNotes, a local Markdown notes app";
-
-    package = lib.mkPackageOption pkgs "helixnotes" { };
 
     syncthing = {
       enable = lib.mkEnableOption ''
@@ -26,8 +26,8 @@ in
 
       path = lib.mkOption {
         type = lib.types.str;
-        default = "${syncthingCfg.dataDir}/HelixNotes";
-        defaultText = lib.literalExpression ''"''${config.cyberfighter.features.syncthing.dataDir}/HelixNotes"'';
+        default = "${syncthingSvc.dataDir}/HelixNotes";
+        defaultText = lib.literalExpression ''"''${config.services.syncthing.dataDir}/HelixNotes"'';
         description = "Vault directory; open this folder as the vault in HelixNotes.";
       };
 
@@ -61,7 +61,7 @@ in
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
-      { environment.systemPackages = [ cfg.package ]; }
+      { environment.systemPackages = [ pkgs.helixnotes ]; }
 
       (lib.mkIf cfg.syncthing.enable {
         assertions = [
@@ -92,7 +92,7 @@ in
 
         # Owned by the daemon's user so syncthing and the app can both write it.
         systemd.tmpfiles.rules = [
-          "d ${cfg.syncthing.path} 0700 ${syncthingCfg.user} users -"
+          "d ${cfg.syncthing.path} 0700 ${syncthingSvc.user} users -"
         ];
       })
     ]

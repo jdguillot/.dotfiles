@@ -101,7 +101,7 @@ Behavior to know:
   binary caches itself rather than over the SSH pipe from the laptop.
 - `sshUser` is `cyberfighter`, which is in `trusted-users` on ryzn-server —
   required so locally-built (unsigned) inputs can be uploaded.
-- The builder entry's `maxJobs` (4) and the local `cyberfighter.nix.maxJobs`
+- The builder entry's `maxJobs` (4) and the local `nix.settings.max-jobs`
   (2) are separate slot pools. Each ready derivation is offered to
   ryzn-server first; the laptop only takes it when every remote slot is busy.
 - `preferLocalBuild` derivations — systemd units, `buildEnv` trees, fish

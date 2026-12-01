@@ -29,7 +29,9 @@ in
   config.assertions = [
     {
       assertion = lib.all (t: lib.elem t knownTraits) (hostMeta.traits or [ ]);
-      message = "hosts/default.nix declares unknown traits: ${lib.concatStringsSep ", " (lib.filter (t: !(lib.elem t knownTraits)) (hostMeta.traits or [ ]))}. Known: ${lib.concatStringsSep ", " knownTraits}.";
+      message = "hosts/default.nix declares unknown traits: ${
+        lib.concatStringsSep ", " (lib.filter (t: !(lib.elem t knownTraits)) (hostMeta.traits or [ ]))
+      }. Known: ${lib.concatStringsSep ", " knownTraits}.";
     }
   ];
 }

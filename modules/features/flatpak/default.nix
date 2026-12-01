@@ -26,11 +26,6 @@ let
     "org.freecadweb.FreeCAD"
   ];
 
-  electronicsPackages = [
-    "cc.arduino.arduinoide"
-    "org.fritzing.Fritzing"
-  ];
-
   gamingPackages = [
     "com.steamgriddb.SGDBoop"
     "net.lutris.Lutris"
@@ -40,7 +35,6 @@ let
     (lib.optionals cfg.desktop desktopPackages)
     ++ (lib.optionals cfg.browsers browserPackages)
     ++ (lib.optionals cfg.cad cadPackages)
-    ++ (lib.optionals cfg.electronics electronicsPackages)
     ++ (lib.optionals cfg.gaming gamingPackages)
     ++ cfg.extraPackages;
   # Dedupe: a host may list a flatpak explicitly that a preset also adds.
@@ -60,8 +54,6 @@ in
     browsers = lib.mkEnableOption "Browser packages (Zen Browser, Chromium)";
 
     cad = lib.mkEnableOption "CAD software (OpenSCAD, FreeCAD)";
-
-    electronics = lib.mkEnableOption "Electronics software (Arduino IDE, Fritzing)";
 
     gaming = lib.mkOption {
       type = lib.types.bool;

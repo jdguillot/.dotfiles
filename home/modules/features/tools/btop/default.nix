@@ -10,12 +10,10 @@ let
 in
 {
   options.cyberfighter.features.tools.btop = {
-    enable = lib.mkEnableOption "btop system monitor";
-
-    theme = lib.mkOption {
-      type = lib.types.str;
-      default = "catppuccin_frappe";
-      description = "btop color theme";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "btop system monitor";
     };
   };
 

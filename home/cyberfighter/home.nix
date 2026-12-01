@@ -34,7 +34,6 @@ in
       # Git, shell, editor, tools enabled by default
 
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [
           "thkpd-pve1"
@@ -90,7 +89,6 @@ in
 
       niri = {
         enable = true;
-        style = "rounded"; # "minimal" | "rounded" | "showcase"
         # Both shells where DMS is installed, so the greeter offers both and
         # `niri-shell <name>` can swap live.
         shells =
@@ -105,8 +103,6 @@ in
 
       shell = {
         fish.enable = true;
-        starship.enable = true;
-        zsh.enable = true;
 
         # trash-put fails across ryzn-server's subvolumes; btrbk covers it.
         trash.enable = hostMeta.system.hostname != "ryzn-server";
@@ -114,9 +110,7 @@ in
 
       editor = {
         vim.enable = true;
-        neovim.enable = true;
         zed.enable = true;
-        lazyvim.enable = true;
       };
 
       terminal = {
@@ -133,12 +127,7 @@ in
       };
 
       tools = {
-        btop.enable = true;
-        lazygit.enable = true;
-        tmux.enable = true;
         zellij.enable = true;
-        yazi.enable = true;
-        carapace.enable = true;
         rofi.enable = true;
         jujutsu = {
           enable = true;

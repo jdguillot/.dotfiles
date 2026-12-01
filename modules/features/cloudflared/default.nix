@@ -36,7 +36,6 @@ in
       description = "Escape hatch: explicit path to the token file, bypassing the sops declaration from `secrets.token`.";
     };
 
-    package = lib.mkPackageOption pkgs "cloudflared" { };
   };
 
   config = lib.mkIf cfg.enable {
@@ -63,7 +62,7 @@ in
       wantedBy = [ "multi-user.target" ];
 
       serviceConfig = {
-        ExecStart = "${cfg.package}/bin/cloudflared tunnel --no-autoupdate run --token-file %d/token";
+        ExecStart = "${pkgs.cloudflared}/bin/cloudflared tunnel --no-autoupdate run --token-file %d/token";
         LoadCredential = [ "token:${effectiveTokenFile}" ];
 
         DynamicUser = true;

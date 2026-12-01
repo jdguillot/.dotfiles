@@ -70,29 +70,6 @@ in
       };
     };
 
-    models = {
-      coder = lib.mkOption {
-        type = lib.types.str;
-        default = "qwen3.8:27b-q4_K_M";
-        description = "Ollama model tag for the default `coder` entry; must exist on the server OLLAMA_BASE_URL points at.";
-      };
-
-      small = lib.mkOption {
-        type = lib.types.str;
-        default = "qwen3.5:4b-q4_K_M";
-        description = "Ollama model tag for the `small` entry (switch with /model small).";
-      };
-    };
-
-    contextSize = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 262144;
-      description = ''
-        tmuxai's max_context_size (squash threshold). Must not exceed the
-        serving window on the Ollama server -- see the opencode module's
-        ollama.contextLength for why a larger value stalls generation.
-      '';
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -103,9 +80,12 @@ in
 
     # Native upstream format; @VARS@ are the only Nix-filled values.
     xdg.configFile."tmuxai/config.yaml".source = pkgs.replaceVars ./config.yaml {
-      CODER_MODEL = cfg.models.coder;
-      SMALL_MODEL = cfg.models.small;
-      CONTEXT_SIZE = toString cfg.contextSize;
+      # Ollama tags; both must exist on the server OLLAMA_BASE_URL points at.
+      CODER_MODEL = "qwen3.8:27b-q4_K_M";
+      SMALL_MODEL = "qwen3.5:4b-q4_K_M";
+      # max_context_size (squash threshold); must not exceed the serving
+      # window on the Ollama server, or generation stalls.
+      CONTEXT_SIZE = "262144";
     };
 
     sops.secrets."opencode-ollama-base-url" = lib.mkIf remoteReady {

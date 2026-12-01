@@ -20,29 +20,37 @@ let
   runtimeDir = "/run/traefik";
   tokenPath = "${runtimeDir}/cf-token";
   usersPath = "${runtimeDir}/basic-auth-users";
+  tomlPath = "${runtimeDir}/traefik.toml";
+
+  # ACME account email: personal info, so it comes from secrets_common.yaml
+  # at activation and never reaches the repo or the store.
+  acmeEmailSecret = "personal-info/acme-email";
   dataDir = "/var/lib/traefik";
   dynamicDir = "/etc/traefik/dynamic";
 
   # Derived from the host name; no per-host label block needed.
   dashboardHost = "${config.networking.hostName}-traefik.${cfg.dnsDomain}";
 
-  # Complete TOML array; elements are validated by the assertion below.
-  dnsResolversToml = "[${lib.concatMapStringsSep ", " (r: "\"${r}\"") cfg.dnsResolvers}]";
+  # lego's DNS-01 resolvers. Public recursors on purpose: the split-horizon
+  # zone means the LAN resolver knows no _acme-challenge TXT records.
+  dnsResolversToml = ''["1.1.1.1:53", "1.0.0.1:53"]'';
 
   # One store path per file, listing exactly the placeholders it contains.
   composeYaml = pkgs.replaceVars ./compose.yaml {
-    EMAIL = cfg.email;
     NETWORK = cfg.network;
     DASHBOARD_HOST = dashboardHost;
   };
+  # A sops template: the placeholder is filled in when secrets are installed.
   traefikToml = pkgs.replaceVars ./traefik.toml {
-    EMAIL = cfg.email;
+    EMAIL = config.sops.placeholder.${acmeEmailSecret};
     NETWORK = cfg.network;
     DNS_RESOLVERS = dnsResolversToml;
   };
   middlewaresToml = pkgs.replaceVars ./dynamic/middlewares.toml {
-    RATE_LIMIT_AVERAGE = toString cfg.rateLimit.average;
-    RATE_LIMIT_BURST = toString cfg.rateLimit.burst;
+    # Per client IP, sustained and at once; burst sits above a whole page
+    # load, not a single request.
+    RATE_LIMIT_AVERAGE = "500";
+    RATE_LIMIT_BURST = "500";
   };
 
   # Everything below renders `routes` declarations into traefik's two route
@@ -225,9 +233,10 @@ let
     # unless-stopped` lets it win /run/traefik (tmpfs, empty at boot) before
     # this runs. `install` would then copy *into* that directory and exit 0,
     # leaving the container unstartable until the path is cleared by hand.
-    ${pkgs.coreutils}/bin/rm -rf ${tokenPath} ${usersPath}
+    ${pkgs.coreutils}/bin/rm -rf ${tokenPath} ${usersPath} ${tomlPath}
     ${pkgs.coreutils}/bin/install -m 0400 ${effectiveTokenFile} ${tokenPath}
     ${pkgs.coreutils}/bin/install -m 0400 ${effectiveUsersFile} ${usersPath}
+    ${pkgs.coreutils}/bin/install -m 0400 ${config.sops.templates."traefik.toml".path} ${tomlPath}
   '';
 
 in
@@ -237,21 +246,11 @@ in
 
     dnsDomain = lib.mkOption {
       type = lib.types.str;
-      example = "example.com";
+      default = "cyberfighter.space";
       description = ''
         The DNS zone the proxy routes under. The dashboard hostname is
         derived as `<networking.hostName>-traefik.<dnsDomain>` and rendered
         into compose.yaml.
-      '';
-    };
-
-    email = lib.mkOption {
-      type = lib.types.str;
-      example = "admin@example.com";
-      description = ''
-        The email recorded on the Let's Encrypt ACME account and passed to
-        Cloudflare as `CF_API_EMAIL`. Rendered into both compose.yaml and
-        traefik.toml.
       '';
     };
 
@@ -263,43 +262,6 @@ in
         Created on boot by the docker module, and rendered into
         compose.yaml's external networks block and traefik.toml's
         providers.docker.network, so it is named in one place.
-      '';
-    };
-
-    dnsResolvers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      # Public recursors on purpose: the split-horizon zone means the LAN
-      # resolver knows no _acme-challenge TXT records (see traefik.toml).
-      default = [
-        "1.1.1.1:53"
-        "1.0.0.1:53"
-      ];
-      description = ''
-        DNS resolvers lego's ACME DNS-01 challenge uses to verify the TXT
-        record, as `host` or `host:port`. Rendered into traefik.toml's
-        dnsChallenge resolvers.
-      '';
-    };
-
-    rateLimit = lib.mkOption {
-      type = lib.types.submodule {
-        options = {
-          average = lib.mkOption {
-            type = lib.types.ints.unsigned;
-            default = 500;
-            description = "Requests per second per client IP the proxy tolerates, sustained. 0 disables the limit.";
-          };
-          burst = lib.mkOption {
-            type = lib.types.ints.unsigned;
-            default = 500;
-            description = "Cap on requests arriving at once; size it above a whole page load, not a single request.";
-          };
-        };
-      };
-      default = { };
-      description = ''
-        The shared `middlewares-rate-limit` middleware every routed chain
-        includes, rendered into dynamic/middlewares.toml.
       '';
     };
 
@@ -406,17 +368,8 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.dnsResolvers != [ ];
-        message = "cyberfighter.features.traefik.dnsResolvers must not be empty: the ACME DNS-01 challenge cannot verify against no resolvers.";
-      }
-      {
         assertion = builtins.match "[a-zA-Z0-9._-]+" cfg.network != null;
         message = "cyberfighter.features.traefik.network must be a docker network name (letters, digits, '.', '_', '-')";
-      }
-      {
-        # Rendered quoted into a toml array; keeps quotes/backslashes out.
-        assertion = builtins.all (r: builtins.match "[][A-Za-z0-9.:-]+" r != null) cfg.dnsResolvers;
-        message = "cyberfighter.features.traefik.dnsResolvers entries must be `host` or `host:port` (letters, digits, '.', ':', '-', '[', ']')";
       }
       {
         assertion = builtins.all (n: builtins.match "[^/]+" n != null && n != "middlewares.toml") (
@@ -464,27 +417,35 @@ in
         message = "cyberfighter.features.traefik.routes hosts must be DNS names (or compose \${VAR} references)";
       }
       {
-        assertion =
-          (!usesSopsToken && !usesSopsUsers) || (config.cyberfighter.features.sops.enable or false);
-        message = "cyberfighter.features.traefik: the default name-style secrets need cyberfighter.features.sops.enable = true; set tokenFile/basicAuthUsersFile to bypass sops.";
+        assertion = config.cyberfighter.features.sops.enable or false;
+        message = "cyberfighter.features.traefik needs cyberfighter.features.sops.enable = true: traefik.toml is a sops template (the ACME email), and so are the default name-style secrets.";
       }
     ];
 
     # The unit stages both at start (its restartTriggers only cover config
     # files), so a secrets-only deploy needs this restart to take effect.
-    sops.secrets =
-      lib.optionalAttrs usesSopsToken {
-        ${cfg.secrets.cloudflareToken} = {
-          mode = "0400";
-          restartUnits = [ "traefik.service" ];
-        };
-      }
-      // lib.optionalAttrs usesSopsUsers {
-        ${cfg.secrets.basicAuthUsers} = {
-          mode = "0400";
-          restartUnits = [ "traefik.service" ];
-        };
+    sops.secrets = {
+      ${acmeEmailSecret}.sopsFile = ../../../secrets/secrets_common.yaml;
+    }
+    // lib.optionalAttrs usesSopsToken {
+      ${cfg.secrets.cloudflareToken} = {
+        mode = "0400";
+        restartUnits = [ "traefik.service" ];
       };
+    }
+    // lib.optionalAttrs usesSopsUsers {
+      ${cfg.secrets.basicAuthUsers} = {
+        mode = "0400";
+        restartUnits = [ "traefik.service" ];
+      };
+    };
+
+    # Staged into /run/traefik by the unit, like the secrets above.
+    sops.templates."traefik.toml" = {
+      file = traefikToml;
+      mode = "0400";
+      restartUnits = [ "traefik.service" ];
+    };
 
     # Appends, so a host may declare further networks of its own.
     cyberfighter.features.docker.networks = [ cfg.network ];
@@ -501,7 +462,6 @@ in
     # deliberately one directory symlink -- see dynamicTree above.
     environment.etc = {
       "traefik/compose.yaml".source = composeYaml;
-      "traefik/traefik.toml".source = traefikToml;
       "traefik/dynamic".source = dynamicTree;
     };
 

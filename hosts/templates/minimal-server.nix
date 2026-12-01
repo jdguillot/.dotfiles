@@ -13,33 +13,22 @@
 
   cyberfighter = {
     system = {
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
 
       extraGroups = [ "docker" ];
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
-      ssh = {
-        enable = true;
-        passwordAuth = false; # Key-only authentication
-        permitRootLogin = "no";
-      };
+      ssh.enable = true;
 
       docker.enable = true;
       tailscale.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
     };
+  };
+
+  # Key-only authentication.
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "no";
   };
 }

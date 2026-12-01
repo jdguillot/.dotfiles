@@ -16,15 +16,24 @@ let
 
   runtimeEnv = "/run/litellm/env";
 
+  # Host loopback port, for `litellm-keys` and local testing only: remote
+  # traffic reaches the container through traefik.
+  port = 4000;
+  # Holds postgres/ -- the keys, spend logs and budgets. The only state a
+  # rebuild cannot recreate.
+  stateDir = "/var/lib/litellm";
+  # Fixed so the Ollama firewall hole has a stable interface. Max 15 chars.
+  bridgeName = "br-litellm";
+
   # Ollama is reached at host-gateway on this project's bridge, so the
   # firewall hole must exist there.
   usesHostOllama = ollamaCfg.enable && ollamaCfg.exposeToContainers;
 
   composeYaml = pkgs.replaceVars ./compose.yaml {
     NETWORK = traefikCfg.network;
-    BRIDGE = cfg.bridgeName;
-    PORT = toString cfg.port;
-    STATE_DIR = cfg.stateDir;
+    BRIDGE = bridgeName;
+    PORT = toString port;
+    STATE_DIR = stateDir;
   };
 
   secretPath = lib.optionalString (
@@ -51,7 +60,7 @@ let
         pkgs.gnugrep
       ]
     }
-    base=http://127.0.0.1:${toString cfg.port}
+    base=http://127.0.0.1:${toString port}
 
     usage() {
       cat >&2 <<'EOF'
@@ -172,30 +181,6 @@ in
       description = "Hostname traefik routes to this container; clients use https://<publicHost>/v1.";
     };
 
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 4000;
-      description = ''
-        Host loopback port, for `litellm-keys` and local testing only --
-        remote traffic reaches the container through traefik, not this.
-      '';
-    };
-
-    stateDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/litellm";
-      description = "Holds postgres/ -- the keys, spend logs and budgets. The only state a rebuild cannot recreate.";
-    };
-
-    bridgeName = lib.mkOption {
-      type = lib.types.str;
-      default = "br-litellm";
-      description = ''
-        Interface name for the compose network's bridge. Fixed so the Ollama
-        firewall hole has a stable interface to attach to. Max 15 chars.
-      '';
-    };
-
     secrets = {
       envSecret = lib.mkOption {
         type = lib.types.str;
@@ -233,7 +218,7 @@ in
         ];
 
         # Host services with exposeToContainers open their port here.
-        cyberfighter.features.docker.containerBridges = [ cfg.bridgeName ];
+        cyberfighter.features.docker.containerBridges = [ bridgeName ];
 
         warnings = lib.optional (!usesHostOllama) ''
           cyberfighter.features.ai.litellm: `ai.ollama` is not enabled with
@@ -251,9 +236,9 @@ in
         # Postgres with a root-owned data directory PANICs on its next WAL
         # segment -- that killed litellm-db for two days once.
         systemd.tmpfiles.rules = [
-          "v ${cfg.stateDir} 0750 root root -"
-          "d ${cfg.stateDir}/postgres 0700 - - -"
-          "h ${cfg.stateDir}/postgres - - - - +C"
+          "v ${stateDir} 0750 root root -"
+          "d ${stateDir}/postgres 0700 - - -"
+          "h ${stateDir}/postgres - - - - +C"
         ];
 
         # Store symlinks resolved at container-create; restartTriggers
@@ -283,7 +268,7 @@ in
           inherit prepare;
           runtimeDirectory = "litellm";
           # Every virtual key and the spend log live in the database.
-          snapshot.dir = cfg.stateDir;
+          snapshot.dir = stateDir;
           # First start pulls both images.
           timeout = "15min";
           restartTriggers = [

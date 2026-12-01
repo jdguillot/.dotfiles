@@ -27,36 +27,10 @@ in
       description = "Game port (UDP) — must match the playit.gg tunnel's local port";
     };
 
-    maxPlayers = lib.mkOption {
-      type = lib.types.ints.between 1 8;
-      default = 8;
-      description = "Maximum concurrent players (max 8)";
-    };
-
-    autoSaveInterval = lib.mkOption {
-      type = lib.types.int;
-      default = 900;
-      description = "Auto-save interval in seconds";
-    };
-
     openFirewall = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = "Open firewall ports for the game port (UDP)";
-    };
-
-    memoryMax = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = "6G";
-      example = "8G";
-      description = ''
-        Hard memory ceiling for the server's cgroup (systemd `MemoryMax`),
-        with swap for the unit capped at 512M. Past it the kernel kills the
-        server and `Restart=on-failure` brings it back, instead of the
-        whole VM grinding into swap: on 2026-09-06 the Wine-hosted server
-        silently grew past the VM's 8G, the box thrashed for an hour and
-        even sshd could not answer. null removes the limit.
-      '';
     };
 
     secrets = {
@@ -117,8 +91,8 @@ in
 
       astroneerSettingsIni = pkgs.replaceVars ./AstroServerSettings.ini {
         serverName = cfg.serverName;
-        maxPlayers = toString cfg.maxPlayers;
-        autoSaveInterval = toString cfg.autoSaveInterval;
+        maxPlayers = "8";
+        autoSaveInterval = "900";
       };
 
       engineIni = pkgs.replaceVars ./Engine.ini {
@@ -183,25 +157,24 @@ in
         ];
         wants = [ "network-online.target" ];
 
-        preStart =
-          ''
-            mkdir -p "${configDir}"
+        preStart = ''
+          mkdir -p "${configDir}"
 
-            # Merge template-managed values into live config files while preserving
-            # any extra options the launcher or game may have added at runtime.
-            ${mergeConfigPython}/bin/python ${mergeConfigScript} toml ${./launcher.toml} "${stateDir}/launcher.toml"
-            ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${astroneerSettingsIni} "${configDir}/AstroServerSettings.ini"
-            ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${engineIni} "${configDir}/Engine.ini"
-            chmod 0644 "${stateDir}/launcher.toml" "${configDir}/AstroServerSettings.ini" "${configDir}/Engine.ini"
-          ''
-          + lib.optionalString (effectivePublicIpFile != null) ''
-            TUNNEL_IP=$(cat ${toString effectivePublicIpFile})
-            sed -i "s|^PublicIP=.*|PublicIP=$TUNNEL_IP|" "${configDir}/AstroServerSettings.ini"
-          ''
-          + lib.optionalString (effectiveServerPasswordFile != null) ''
-            SERVER_PASS=$(cat ${toString effectiveServerPasswordFile})
-            sed -i "s|^ServerPassword=.*|ServerPassword=$SERVER_PASS|" "${configDir}/AstroServerSettings.ini"
-          '';
+          # Merge template-managed values into live config files while preserving
+          # any extra options the launcher or game may have added at runtime.
+          ${mergeConfigPython}/bin/python ${mergeConfigScript} toml ${./launcher.toml} "${stateDir}/launcher.toml"
+          ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${astroneerSettingsIni} "${configDir}/AstroServerSettings.ini"
+          ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${engineIni} "${configDir}/Engine.ini"
+          chmod 0644 "${stateDir}/launcher.toml" "${configDir}/AstroServerSettings.ini" "${configDir}/Engine.ini"
+        ''
+        + lib.optionalString (effectivePublicIpFile != null) ''
+          TUNNEL_IP=$(cat ${toString effectivePublicIpFile})
+          sed -i "s|^PublicIP=.*|PublicIP=$TUNNEL_IP|" "${configDir}/AstroServerSettings.ini"
+        ''
+        + lib.optionalString (effectiveServerPasswordFile != null) ''
+          SERVER_PASS=$(cat ${toString effectiveServerPasswordFile})
+          sed -i "s|^ServerPassword=.*|ServerPassword=$SERVER_PASS|" "${configDir}/AstroServerSettings.ini"
+        '';
 
         serviceConfig = {
           Type = "simple";
@@ -212,9 +185,9 @@ in
           ExecStart = "${astroTuxLauncher}/bin/AstroTuxLauncher start";
           Restart = "on-failure";
           RestartSec = "30s";
-        }
-        // lib.optionalAttrs (cfg.memoryMax != null) {
-          MemoryMax = cfg.memoryMax;
+          # Past the ceiling the kernel kills the server and Restart brings
+          # it back, instead of the whole VM grinding into swap.
+          MemoryMax = "6G";
           MemorySwapMax = "512M";
         };
 

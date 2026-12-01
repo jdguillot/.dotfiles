@@ -12,18 +12,22 @@ let
   cfg = config.cyberfighter.features.frigate;
   sopsEnabled = config.cyberfighter.features.sops.enable or false;
 
+  # Bound at /config (live config, database). Local disk; snapshotted before
+  # every start.
+  stateDir = "/var/lib/frigate";
   runtimeEnv = "/run/frigate/env";
   etcDir = "/etc/frigate";
-  liveConfig = "${cfg.stateDir}/config/config.yml";
+  liveConfig = "${stateDir}/config/config.yml";
   parentDevice = "${utils.escapeSystemdPath "/sys/subsystem/net/devices/${cfg.network.parent}"}.device";
 
   composeYaml = pkgs.replaceVars ./compose.yaml {
-    SHM_SIZE = cfg.shmSize;
+    # /dev/shm; size with upstream's calculator.
+    SHM_SIZE = "256mb";
     TZ = config.time.timeZone;
     RENDER_DEVICE = cfg.renderDevice;
-    STATE_DIR = cfg.stateDir;
+    STATE_DIR = stateDir;
     MEDIA_DIR = cfg.mediaDir;
-    MEMORY = cfg.memory;
+    MEMORY = "6g";
     ADDRESS = cfg.network.address;
     PARENT = cfg.network.parent;
     SUBNET = cfg.network.subnet;
@@ -36,8 +40,6 @@ let
       services.frigate.networks.cam.mac_address = cfg.network.macAddress;
     }
   );
-
-  scheme = if cfg.tls then "https" else "http";
 
   secretPath = lib.optionalString sopsEnabled config.sops.secrets.${cfg.secrets.envSecret}.path;
 
@@ -64,12 +66,6 @@ in
       '';
     };
 
-    stateDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/frigate";
-      description = "Bound at /config (live config, database). Local disk; snapshotted before every start.";
-    };
-
     mediaDir = lib.mkOption {
       type = lib.types.str;
       example = "/mnt/frigate/media";
@@ -83,27 +79,6 @@ in
       description = ''
         Host render node, seen in the container as /dev/dri/renderD128.
         Prefer the by-path name on multi-GPU hosts.
-      '';
-    };
-
-    memory = lib.mkOption {
-      type = lib.types.str;
-      default = "6g";
-      description = "Container memory limit.";
-    };
-
-    shmSize = lib.mkOption {
-      type = lib.types.str;
-      default = "256mb";
-      description = "Container /dev/shm; size with upstream's calculator.";
-    };
-
-    tls = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Whether Frigate serves TLS on 8971; sets the traefik backend scheme.
-        Keep in step with `tls.enabled` in config.yml.
       '';
     };
 
@@ -185,8 +160,8 @@ in
 
     # `v`: a btrfs subvolume, for the snapshot.
     systemd.tmpfiles.rules = [
-      "v ${cfg.stateDir} 0700 root root -"
-      "d ${cfg.stateDir}/config 0700 root root -"
+      "v ${stateDir} 0700 root root -"
+      "d ${stateDir}/config 0700 root root -"
     ];
 
     environment.etc = {
@@ -201,7 +176,8 @@ in
       frigate = {
         host = cfg.publicHost;
         backend = "url";
-        url = "${scheme}://${cfg.network.address}:8971";
+        # Frigate serves TLS on 8971 (`tls.enabled` in config.yml).
+        url = "https://${cfg.network.address}:8971";
         auth = "none";
         rateLimit = false;
       };
@@ -216,7 +192,7 @@ in
       ++ lib.optional (cfg.network.macAddress != null) "${macOverride}";
       inherit prepare;
       runtimeDirectory = "frigate";
-      snapshot.dir = cfg.stateDir;
+      snapshot.dir = stateDir;
       timeout = "20min";
       # Not the seed: it only applies on first start.
       restartTriggers = [

@@ -15,14 +15,12 @@ let
 in
 {
   options.cyberfighter.features.ssh = {
-    enable = lib.mkEnableOption "SSH Client";
-    onepass = lib.mkEnableOption "Enable 1Password SSH Integration";
-
-    extraConfig = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = "Extra SSH global config options";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "SSH client";
     };
+    onepass = lib.mkEnableOption "Enable 1Password SSH Integration";
 
     hosts = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -45,7 +43,7 @@ in
         programs.ssh = {
           enable = true;
           enableDefaultConfig = false;
-          extraConfig = (if cfg.onepass then onepassConfig else "") + cfg.extraConfig;
+          extraConfig = lib.optionalString cfg.onepass onepassConfig;
           settings."*" = {
             ForwardAgent = false;
             AddKeysToAgent = "no";

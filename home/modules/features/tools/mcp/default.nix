@@ -168,7 +168,7 @@ in
     use = lib.mkOption {
       type = lib.types.attrsOf lib.types.bool;
       default = { };
-      example = lib.literalExpression ''{ github = true; playwright = true; }'';
+      example = lib.literalExpression "{ github = true; playwright = true; }";
       description = "Per-server overrides of the catalog defaults (${lib.concatStringsSep ", " (lib.attrNames catalog)}).";
     };
 
@@ -214,7 +214,9 @@ in
     assertions = [
       {
         assertion = cfg.use == { } || lib.all (n: catalog ? ${n}) (lib.attrNames cfg.use);
-        message = "cyberfighter.features.tools.mcp.use names unknown servers: ${lib.concatStringsSep ", " (lib.filter (n: !(catalog ? ${n})) (lib.attrNames cfg.use))}. Known: ${lib.concatStringsSep ", " (lib.attrNames catalog)}.";
+        message = "cyberfighter.features.tools.mcp.use names unknown servers: ${
+          lib.concatStringsSep ", " (lib.filter (n: !(catalog ? ${n})) (lib.attrNames cfg.use))
+        }. Known: ${lib.concatStringsSep ", " (lib.attrNames catalog)}.";
       }
       {
         assertion = !(wanted "backblaze") || (bb.enable && bb.credentials.enable);
@@ -235,22 +237,24 @@ in
         };
       }
       (lib.mkIf truenasReady (
-        lib.genAttrs (
-          [
-            tn.urlSecret
-            tn.userSecret
-            tn.keySecret
-          ]
-          ++ lib.optional (tn.tlsCaSecret != null) tn.tlsCaSecret
-        ) (_: { sopsFile = secretsYaml; })
+        lib.genAttrs
+          (
+            [
+              tn.urlSecret
+              tn.userSecret
+              tn.keySecret
+            ]
+            ++ lib.optional (tn.tlsCaSecret != null) tn.tlsCaSecret
+          )
+          (_: {
+            sopsFile = secretsYaml;
+          })
       ))
     ];
     # Single source of truth for MCP servers; consumers below pick these up.
     programs.mcp = {
       enable = true;
-      servers = lib.mapAttrs (_: entry: entry.server) (
-        lib.filterAttrs (name: _: active name) catalog
-      );
+      servers = lib.mapAttrs (_: entry: entry.server) (lib.filterAttrs (name: _: active name) catalog);
     };
 
     # Copilot CLI: generates ~/.copilot/mcp-config.json from programs.mcp.

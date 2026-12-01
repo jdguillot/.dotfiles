@@ -11,7 +11,6 @@ home/modules/
 │   ├── packages/
 │   ├── profiles/
 │   ├── system/
-│   ├── users/
 │   └── wsl/
 └── features/
     ├── desktop/
@@ -40,7 +39,6 @@ Defaults from the host's `profile` in `hosts/default.nix` (via the `hostMeta` sp
 Key options:
 
 - `cyberfighter.system.username`
-- `cyberfighter.system.homeDirectory`
 - `cyberfighter.system.stateVersion`
 
 ### `cyberfighter.common`
@@ -58,55 +56,42 @@ Key options:
 - `cyberfighter.packages.includeDev`
 - `cyberfighter.packages.extraPackages`
 
-### `cyberfighter.users`
+### `cyberfighter.wsl`
 
 Key option:
 
-- `cyberfighter.users.extraGroups`
-
-This is metadata only on the Home Manager side; it does not replace system-side user/group declarations.
-
-### `cyberfighter.wsl`
-
-Key options:
-
-- `cyberfighter.wsl.enable`
-- `cyberfighter.wsl.includeWindowsPaths`
-- `cyberfighter.wsl.windowsUsername`
-- `cyberfighter.wsl.extraWindowsPaths`
-- `cyberfighter.wsl.includeSystemPaths`
+- `cyberfighter.wsl.enable` (defaults to on under the `wsl` profile)
 
 Notes:
 
-- If `windowsUsername` is set, the module uses a fast path for Windows-path setup.
-- If `includeWindowsPaths = true`, the module falls back to slower `wslpath`/`wslvar` discovery.
+- Windows system paths are always added; the Windows user's paths come from a shell function that auto-detects the Windows home once and caches it.
 - When `features.ssh.enable = true` and `features.ssh.onepass = true`, the module also bridges the Windows 1Password SSH agent into WSL using `npiperelay.exe` and `socat`.
 
 ## Main feature modules
 
 | Module | Main options | Notes |
 | --- | --- | --- |
-| `git` | `enable`, `extraSettings` | configures Git, Delta, and repo-specific include patterns; personal commits are SSH-signed with the 1Password item titled after the host (any vault), which it also adds to the 1Password SSH agent's `agent.toml` alongside the Private vault |
-| `shell` | `enable`, `bash.enable`, `fish.enable`, `fish.plugins`, `extraSessionVariables`, `extraAliases` | shared shell entry point |
+| `git` | `enable` | configures Git, Delta, and repo-specific include patterns; personal commits are SSH-signed with the 1Password item titled after the host (any vault), which it also adds to the 1Password SSH agent's `agent.toml` alongside the Private vault |
+| `shell` | `enable`, `fish.enable`, `trash.enable` | shared shell entry point: session variables, aliases and the `cf-nix` wrapper; `trash.enable` (default on) aliases `rm` to `trash-put` |
 | `terminal` | `enable` | shared terminal entry point |
-| `editor` | `enable`, `vim.enable`, `vim.plugins`, `neovim.enable`, `vscode.enable`, `vscode.extensions` | shared editor entry point |
-| `desktop` | `enable`, `firefox.enable`, `firefox.package`, `bitwarden.enable`, `extraPackages` | desktop applications for user environments |
-| `ssh` | `enable`, `onepass`, `extraConfig`, `hosts` | SSH client config plus optional encrypted host snippets |
+| `editor` | `enable`, `vim.enable`, `neovim.enable` (default on) | shared editor entry point |
+| `desktop` | `enable`, `firefox.enable` | desktop applications for user environments |
+| `ssh` | `enable` (default on), `onepass`, `hosts` | SSH client config plus optional encrypted host snippets |
 | `sops` | `enable` | enables the Home Manager `sops-nix` wrapper |
-| `tools` | `enable`, `enableDefault`, `extraPackages` | shared CLI/tool bundle |
+| `tools` | `enable` | shared CLI/tool bundle |
 | `noctalia` | `enable` | Noctalia v5, the fallback shell beside DMS: Home Manager's `programs.noctalia` with nixpkgs' package and a native `config.toml` (validated at build time); GUI changes go to `~/.local/state/noctalia/settings.toml` and override it |
-| `dank` | `enable`, `apps.{monitor,search,calendar}`, `extraQtPackages`, `capture.{enable,repo,target,watch}`, `plugins.{enable,exclude,extra}` | DankMaterialShell plus dgop/dsearch/dcal; `extraQtPackages` puts QML modules that DMS plugins need on the shell's import path; `capture` mirrors DMS's settings.json back into the checkout when the GUI saves; `plugins` deploys the tack-pinned plugin set — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) |
-| `hermes` | `enable`, `configFile`, `environmentFiles`, `extraPackages` | the Hermes CLI and its gateway as a systemd user service, through upstream's `homeManagerModules.default` (`HERMES_HOME=~/.hermes`). Credentials stay a system sops secret owned by the user -- the user's age key is not a recipient of `secrets/secrets.yaml` -- passed in `environmentFiles`; the host enables linger. A changed dotenv reaches the gateway on its next start (`systemctl --user restart hermes-agent`) |
-| `kdeconnect` | `enable`, `package`, `indicator` | runs `kdeconnectd` in the graphical session for phone pairing. The host must also set `cyberfighter.features.kdeconnect.enable` — a standalone home configuration cannot open 1714-1764 itself |
-| `niri` | `enable`, `style`, `shells`, `shell` | niri config deploy; `style` sets the visual variant, `shells` installs the desktop shell layers (`noctalia`, `dank`), `shell` seeds which one a fresh home starts on. Switch at login via the `Niri (…)` greeter sessions or in place with `niri-shell <name>` — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) |
+| `dank` | `enable`, `apps.{search,calendar}`, `extraQtPackages` | DankMaterialShell plus dgop (always) and optional dsearch/dcal; `extraQtPackages` puts QML modules that DMS plugins need on the shell's import path; the module mirrors DMS's settings.json back into the `~/.dotfiles` checkout when the GUI saves and deploys the tack-pinned plugin set — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) |
+| `hermes` | `enable`, `configFile`, `environmentFiles` | the Hermes CLI and its gateway as a systemd user service, through upstream's `homeManagerModules.default` (`HERMES_HOME=~/.hermes`). Credentials stay a system sops secret owned by the user -- the user's age key is not a recipient of `secrets/secrets.yaml` -- passed in `environmentFiles`; the host enables linger. A changed dotenv reaches the gateway on its next start (`systemctl --user restart hermes-agent`) |
+| `kdeconnect` | `enable` | runs `kdeconnectd` in the graphical session for phone pairing. The host must also set `cyberfighter.features.kdeconnect.enable` — a standalone home configuration cannot open 1714-1764 itself |
+| `niri` | `enable`, `shells` | niri config deploy; `shells` installs the desktop shell layers (`noctalia`, `dank`); a fresh home starts on the `rounded` style and the `noctalia` shell. Switch at login via the `Niri (…)` greeter sessions or in place with `niri-shell <name>` — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) |
 
 ## Shell submodules
 
 | Submodule | Main options | Notes |
 | --- | --- | --- |
-| `shell.zsh` | `enable`, `enableCompletion`, `lazyLoadCompletion`, `enableAutosuggestions`, `enableSyntaxHighlighting`, `historySize`, `enableOhMyZsh`, `ohMyZshPlugins`, `enableStartupJoke`, `extraInitContent` | primary interactive-shell module in this repo |
+| `shell.zsh` | `enable` (default on) | primary interactive-shell module in this repo: lazy compinit, autosuggestions, syntax highlighting, oh-my-zsh (`git`, `fzf`, `gh`), fastfetch on startup |
 | `shell.fish` | `enable` | enables Fish-specific config and hooks |
-| `shell.starship` | `enable`, `useDefaultConfig`, `extraSettings` | Starship prompt setup |
+| `shell.starship` | `enable` (default on) | Starship prompt from the module's native `starship.toml` |
 
 Notes:
 
@@ -122,30 +107,25 @@ Notes:
 
 | Submodule | Main options | Notes |
 | --- | --- | --- |
-| `terminal.alacritty` | `enable`, `launchTmux`, `settings` | shared Alacritty defaults (theme, font, tmux launch); `settings` merges over them with the full upstream surface, no renamed options |
-| `terminal.ghostty` | `enable`, `launchTmux`, `settings` | shared Ghostty defaults; `settings` merges over them with the full upstream surface, no renamed options |
+| `terminal.alacritty` | `enable` | shared Alacritty settings (theme, font, tmux launch) |
+| `terminal.ghostty` | `enable`, `settings` | shared Ghostty defaults (theme, tmux launch); `settings` merges over them with the full upstream surface, no renamed options |
 
 ## Editor submodules
 
 | Submodule | Main options | Notes |
 | --- | --- | --- |
-| `editor.lazyvim` | `enable`, `dev`, `extraPackages`, `languageServers`, `formatters`, `treesitterParsers` | packaged LazyVim stack; `dev` (default: the host's dev trait) gates LSPs, language extras, DAP, copilot, formatters, and the notes stack — off it, LazyVim is a pure editor |
+| `editor.lazyvim` | `enable` (default on), `dev` | packaged LazyVim stack; `dev` (default: the host's dev trait) gates LSPs, language extras, DAP, copilot, formatters, and the notes stack — off it, LazyVim is a pure editor |
 | `editor.zed` | `enable` | Zed editor module |
-| `editor.micro` | `enable` | Micro editor module |
 
-The base `editor` module also supports simple `vim`, `neovim`, and `vscode` toggles directly under `cyberfighter.features.editor.*`.
+The base `editor` module also has simple `vim` and `neovim` (default on) toggles directly under `cyberfighter.features.editor.*`.
 
 ## Themes
 
-`cyberfighter.features.themes` is the shared palette for terminal apps. Each
-theme identity is a standalone palette file under
-`home/modules/features/themes/` (e.g. `catppuccin-frappe-blue.nix`); add a new
-identity by dropping a file there and registering it in
-`themes/default.nix`.
+`cyberfighter.features.themes` is the shared palette for terminal apps: one
+palette file under `home/modules/features/themes/`
+(`catppuccin-frappe-blue.nix`), which `themes/default.nix` imports.
 
-- `cyberfighter.features.themes.active` — the identity name (enum of the
-  registered themes)
-- `cyberfighter.features.themes.activeTheme` — the resolved palette
+- `cyberfighter.features.themes.activeTheme` — the palette
 
 Apps read from `activeTheme` and map the tokens to their own config shape
 (lazygit's `gui.theme` must be a color map, not a file path, so it cannot
@@ -161,28 +141,28 @@ without per-user lines.
 
 | Submodule | Main options | Notes |
 | --- | --- | --- |
-| `tmux` | `enable`, `shell`, `historyLimit`, `escapeTime`, `theme` | tmux config |
+| `tmux` | `enable` (default on) | tmux config (zsh, 100000-line history) |
 | `zellij` | `enable` | Zellij multiplexer |
-| `yazi` | `enable`, `theme` | terminal file manager |
-| `btop` | `enable`, `theme` | system monitor |
-| `lazygit` | `enable`, `settings` | Git TUI; `gui.theme` defaults from `cyberfighter.features.themes.activeTheme` |
-| `jujutsu` | `enable`, `userName`, `userEmail`, `useSecretsForIdentity`, `extraSettings` | can consume SOPS identity data |
-| `carapace` | `enable`, `enableZshIntegration`, `enableBashIntegration`, `enableFishIntegration` | shell completion helpers |
+| `yazi` | `enable` (default on) | terminal file manager |
+| `btop` | `enable` (default on) | system monitor |
+| `lazygit` | `enable` (default on) | Git TUI; `gui.theme` comes from `cyberfighter.features.themes.activeTheme` |
+| `jujutsu` | `enable`, `useSecretsForIdentity` | identity comes from the SOPS personal-info secrets when `useSecretsForIdentity` is set |
+| `carapace` | `enable` (default on) | shell completion helpers, zsh integration only |
 | `direnv` | `enable` | direnv integration |
-| `cargoSweep` | `enable`, `paths`, `days`, `frequency` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
+| `cargoSweep` | `enable` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
 | `rofi` | `enable` | app launcher |
 | `sesh` | `enable` | session helper |
 | `fastfetch` | `enable` | system info output |
-| `opencode` | `enable`, `theme` | opencode config |
+| `opencode` | `enable`, `remoteProvider.enable` | opencode config; the Ollama model list is synced on activation (`opencode-sync-ollama-models`) |
 | `crush` | `enable`, `remoteProvider.enable` | Crush (Charm's terminal agent); providers mirror opencode's (`ollama` + `ryzn-remote` incl. CF Access headers), fed from sops via `$(cat …)` substitutions crush expands at startup; installs the binary itself (not in devPackages) |
-| `tmuxai` | `enable`, `remoteProvider.enable`, `models.coder`, `models.small`, `contextSize` | TmuxAI in-tmux assistant (no upstream HM module — native `config.yaml`); direct-Ollama provider only since tmuxai has no custom-header support for the CF tunnel; the sops URL is exported by a wrapper around the binary |
+| `tmuxai` | `enable`, `remoteProvider.enable` | TmuxAI in-tmux assistant (no upstream HM module — native `config.yaml`); direct-Ollama provider only since tmuxai has no custom-header support for the CF tunnel; the sops URL is exported by a wrapper around the binary |
 | `mc` | `enable` | Midnight Commander wrapper; note the option name is `mc`, not `midnight-commander` |
  | `lsp` | `enable` | one server table feeding LSP diagnostics to both Claude Code (generated plugin) and opencode (settings.lsp, auto-download disabled); commands resolve from PATH — the config-language servers (incl. rust-analyzer, typescript-language-server) from devPackages |
-| `agentBrowser` | `enable`, `browserPackage` | agent-browser CLI (ref-based browser automation for AI agents); wrapped to drive nixpkgs chromium since the upstream Chrome download cannot run on NixOS |
+| `agentBrowser` | `enable` | agent-browser CLI (ref-based browser automation for AI agents); wrapped to drive nixpkgs chromium since the upstream Chrome download cannot run on NixOS |
 | `backblaze` | `enable`, `region`, `credentials.enable`, `credentials.keyIdSecret`, `credentials.keySecret` | Backblaze B2: the CLI as `b2` (nixpkgs names it `backblaze-b2`), the `stu` S3 TUI, and Backblaze's `b2-mcp` server built from a tack pin (frozen: a bump also needs its `pnpmDeps` hash refreshed). With `credentials.enable` one sops-held application key (`backblaze/key-id`, `backblaze/application-key` in `secrets/secrets.yaml`, so only on homes whose user age key is a recipient of that file) authorizes `b2`, the `stu-b2` wrapper (needs `region`; its own S3 credentials file, `~/.aws` untouched) and the opt-in `mcp.use.backblaze` entry. The MCP server registers tools from the key's capabilities, so scope the key |
 | `mcp` | `enable`, `use`, `githubTokenSecret`, `truenas.{urlSecret,userSecret,keySecret,tlsCaSecret}`, `context7ApiKey` | single source of truth for MCP servers, merged into Claude Code, opencode, Copilot, and Crush configs plus tmuxai's `mcp.json`; Claude Code and tmuxai get servers with file-ref env values (sops secrets) wrapped in a launcher that reads the files, since both pass `{file:…}` through literally; the catalog lives in the module and `use.<name>` toggles entries per home (unknown names fail an assertion); only broadly useful servers default on — domain-specific ones are scoped per-project (see `docs/RECOMMENDATIONS.md`); `use.truenas` runs TrueNAS's `truenas-mcp` (tack pin, frozen with its `vendorHash`) with `--read-only`, host, key owner and key from `truenas/*` in `secrets/secrets.yaml` — give the key's user the Read-Only Administrator role so TrueNAS refuses writes too |
-| `claude-code` | `enable`, `remoteControl`, `feedback`, `extraSettings` | Claude Code settings that should hold on every install &mdash; Remote Control and feedback are off unless a home turns them on. Merged into the **mutable** `~/.claude/settings.json` at activation (declared keys win, hand-set ones survive) rather than through `programs.claude-code.settings`, which writes that file as a read-only store symlink and would leave `/config` nowhere to save the model, theme or effort level. Skills and LSP servers come from `skills` and `lsp`; this module only owns `settings.json` |
-| `skills` | `enable`, `extraSkills` | shared agent skills for Claude Code, opencode, Crush, and TmuxAI; the vendored catalog is a data table in the module (one line per skill, `requires` pairs companions), third-party skill repos are pinned via tack (see `docs/RECOMMENDATIONS.md`), local skills live in the module's `skills/` folder |
+| `claude-code` | `enable` | Claude Code settings that should hold on every install &mdash; Remote Control and feedback are off. Merged into the **mutable** `~/.claude/settings.json` at activation (declared keys win, hand-set ones survive) rather than through `programs.claude-code.settings`, which writes that file as a read-only store symlink and would leave `/config` nowhere to save the model, theme or effort level. Skills and LSP servers come from `skills` and `lsp`; this module only owns `settings.json` |
+| `skills` | `enable` | shared agent skills for Claude Code, opencode, Crush, and TmuxAI; the vendored catalog is a data table in the module (one line per skill, `requires` pairs companions), third-party skill repos are pinned via tack (see `docs/RECOMMENDATIONS.md`), local skills live in the module's `skills/` folder |
 
 ## SSH and SOPS integration
 
@@ -199,7 +179,6 @@ Example:
 ```nix
 {
   cyberfighter.features.ssh = {
-    enable = true;
     onepass = true;
     hosts = [
       "thkpd-pve1"
@@ -240,21 +219,13 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
 
     features = {
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [ "simple-vm" ];
       };
 
-      shell = {
-        fish.enable = true;
-        zsh.enable = true;
-        starship.enable = true;
-      };
-
-      editor = {
-        neovim.enable = true;
-        lazyvim.enable = true;
-      };
+      # ssh, zsh, starship, neovim/LazyVim, tmux, btop, lazygit, yazi and
+      # carapace are on by default.
+      shell.fish.enable = true;
 
       terminal = {
         enable = true;
@@ -264,15 +235,9 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
       desktop = {
         enable = true;
         firefox.enable = true;
-        bitwarden.enable = true;
       };
 
-      tools = {
-        tmux.enable = true;
-        lazygit.enable = true;
-        yazi.enable = true;
-        copilotMcp.enable = true;
-      };
+      tools.zellij.enable = true;
     };
   };
 }
@@ -285,20 +250,11 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
   cyberfighter = {
     profile.enable = "wsl";
 
-    wsl = {
-      enable = true;
-      windowsUsername = "mywindowsuser";
-      includeSystemPaths = false;
-    };
-
     features = {
       ssh = {
-        enable = true;
         onepass = true;
       };
 
-      shell.zsh.enable = true;
-      editor.lazyvim.enable = true;
       tools.direnv.enable = true;
     };
   };

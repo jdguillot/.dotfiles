@@ -29,7 +29,6 @@ modules/
     ├── 1password/
     ├── ai/
     │   ├── comfyui/
-    │   ├── hermes/
     │   ├── odysseus/
     │   └── ollama/
     ├── bluetooth/
@@ -47,10 +46,8 @@ modules/
     ├── kdeconnect/
     ├── networking/
     ├── packages/
-    ├── printing/
     ├── proxmox/
     ├── searxng/
-    ├── security/
     ├── sops/
     ├── sound/
     ├── ssh/
@@ -59,8 +56,7 @@ modules/
     ├── tailscale/
     ├── traefik/
     ├── vpn/
-    ├── vscode/
-    └── wine/
+    └── vscode/
 ```
 
 ## Profile defaults
@@ -101,16 +97,17 @@ Key options:
 
 - `cyberfighter.system.hostname`
 - `cyberfighter.system.username`
-- `cyberfighter.system.userDescription`
 - `cyberfighter.system.extraGroups`
-- `cyberfighter.system.timeZone`
-- `cyberfighter.system.locale`
 - `cyberfighter.system.stateVersion`
 - `cyberfighter.system.bootloader.type`
 - `cyberfighter.system.bootloader.secureBoot`
-- `cyberfighter.system.bootloader.efiCanTouchVariables`
+- `cyberfighter.system.bootloader.configurationLimit`
 - `cyberfighter.system.bootloader.luksDevice`
-- `cyberfighter.system.windowsUsername`
+
+Time zone (`America/Los_Angeles`), locale (`en_US.UTF-8`) and
+`boot.loader.efi.canTouchEfiVariables` are fixed in the module; the first and
+last are `mkDefault`, so a host overrides them through the upstream option.
+The primary user's full name is `users.users.<name>.description`.
 
 The module also caps the systemd journal at 500M on every host
 (`services.journald.settings.Journal.SystemMaxUse`, a `mkDefault`): journald's own default
@@ -148,29 +145,24 @@ Repo-level Nix settings, including the shared substituters used here.
 
 Key options:
 
-- `cyberfighter.nix.enableDevenv`
-- `cyberfighter.nix.trustedUsers`
-- `cyberfighter.nix.keepOutputs`
-- `cyberfighter.nix.keepDerivations`
-- `cyberfighter.nix.maxJobs` — cap concurrent derivations on low-RAM hosts;
-  the daemon's idle CPU/IO scheduling can't stop parallel builds from paging
-  the desktop out
-- `cyberfighter.nix.daemonMemoryHigh` — `MemoryHigh` for nix-daemon so the
-  kernel reclaims build memory before the user session's
-- `cyberfighter.nix.minFree` / `maxFree` — `min-free` / `max-free`: the
-  daemon garbage-collects mid-build when the store's disk runs low. Reclaims
-  dead store paths only
+- `cyberfighter.nix.enableDevenv` — installs `devenv`
+- `cyberfighter.nix.trustedUsers` — defaults to `root` plus the host's
+  primary user
 - `cyberfighter.nix.remoteBuilders` — `nix.buildMachines` entries; also flips
   on `distributedBuilds` and `builders-use-substitutes`. Builders are
   preferred, not required: unreachable ones fall back to local builds. See
   [DEPLOYMENT.md](DEPLOYMENT.md) for the razer-nixos → ryzn-server setup
 - `cyberfighter.nix.extraOptions`
-- `cyberfighter.nix.garbageCollect`
-- `cyberfighter.nix.optimize`
 
 Notes:
 
-- When `enableDevenv = true`, the module enables the Cachix/substituter set used by this repo, including `devenv`, `jdguillot`, `nix-community`, `niri`, and `proxmox-nixos` caches.
+- The substituter set (attic, `devenv`, `jdguillot`, `nix-community`,
+  `proxmox-nixos`, CUDA), weekly garbage collection, store optimisation and
+  `keep-outputs = false` are fixed in the module.
+- Per-host tuning uses the upstream options directly: `nix.settings.max-jobs`
+  and nix-daemon's `MemoryHigh` on a low-RAM host (razer-nixos),
+  `nix.settings.min-free`/`max-free` where the store's disk can fill
+  mid-build (ryzn-server).
 - The module also creates a SOPS-backed GitHub access-token include for `nix.conf`.
 
 Upstream references:
@@ -210,14 +202,12 @@ Top-level file system helpers, especially for TrueNAS/CIFS mounts.
 Key options:
 
 - `cyberfighter.filesystems.truenas.enable`
-- `cyberfighter.filesystems.truenas.server`
 - `cyberfighter.filesystems.truenas.mounts`
-- `cyberfighter.filesystems.smbCredentials`
-- `cyberfighter.filesystems.extraMounts`
 
 Notes:
 
-- When TrueNAS mounts are enabled, the module creates SMB username/password secrets and renders `/etc/nixos/smb-secrets` through `sops-nix`.
+- When TrueNAS mounts are enabled, the module creates SMB username/password secrets and renders `/etc/nixos/smb-secrets` through `sops-nix`. The server name is fixed in the module.
+- Other mounts go through `fileSystems` directly.
 - The repo's `razer-nixos` host uses this for personal share mounts.
 
 Upstream references:
@@ -231,7 +221,6 @@ Example:
 {
   cyberfighter.filesystems.truenas = {
     enable = true;
-    server = "truenas.example.internal";
     mounts.home = {
       share = "userdata/myuser";
       mountPoint = "/mnt/truenas-home";
@@ -246,52 +235,48 @@ Example:
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `desktop` | `enable`, `environment`, `displayManager`, `greeter`, `firefox` | supports `plasma6`, `plasma5`, `gnome`, `hyprland`, `niri`, or `none`; current hosts use `plasma6` and `niri`. `greeter` selects `dms` (default, the DankMaterialShell greeter from the `dank-greeter` input), `regreet`, or `tuigreet`. The `niri` environment also registers a greeter session per desktop shell (`Niri (Noctalia)`, `Niri (DankMaterialShell)`) — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) | <https://mynixos.com/search?q=services.desktopManager> |
-| `graphics` | `enable`, `nvidia.enable`, `nvidia.prime.enable`, `nvidia.prime.intelBusId`, `nvidia.prime.nvidiaBusId`, `nvidia.powerManagement`, `nvidia.openDriver`, `nvidia.driverBranch`, `amd.enable` | GPU acceleration and vendor-specific tuning | <https://mynixos.com/search?q=hardware.nvidia> |
+| `desktop` | `enable`, `environment`, `displayManager`, `greeter`, `firefox` (default on) | supports `plasma6`, `plasma5`, `gnome`, `hyprland`, `niri`, or `none`; current hosts use `plasma6` and `niri`. `greeter` selects `dms` (default, the DankMaterialShell greeter from the `dank-greeter` input), `regreet`, or `tuigreet`. The `niri` environment also registers a greeter session per desktop shell (`Niri (Noctalia)`, `Niri (DankMaterialShell)`) — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) | <https://mynixos.com/search?q=services.desktopManager> |
+| `graphics` | `enable`, `nvidia.enable`, `nvidia.prime.enable`, `nvidia.prime.intelBusId`, `nvidia.prime.nvidiaBusId`, `nvidia.powerManagement`, `nvidia.driverBranch` | GPU acceleration and vendor-specific tuning | <https://mynixos.com/search?q=hardware.nvidia> |
 | `sound` | `enable` | PipeWire-based sound stack | <https://mynixos.com/search?q=services.pipewire.enable> |
 | `fonts` | `enable` | common programming and desktop font packages | <https://mynixos.com/search?q=fonts.packages> |
-| `gaze` | `enable`, `gui`, `irCamera`, `dmsLockScreen` | face authentication via the `gaze` flake input's upstream module (`gazed` daemon, PAM modules). Face-auths `sudo` and `polkit-1` by default with password fallback; `irCamera` (`usb:VID:PID`) enables hybrid RGB+IR capture; `dmsLockScreen` provides `/etc/pam.d/dankshell` for the DMS lock screen. Further tuning through `services.gaze.settings`; other PAM services opt in via `security.pam.services.<name>.gaze.enable`. Enroll with `gaze add-face`, check with `gaze doctor` | <https://gaze.gundulabs.com/guide/nixos.html> |
-| `bluetooth` | `enable`, `powerOnBoot`, `extraPackages` | Bluetooth stack and helper tools | <https://mynixos.com/search?q=hardware.bluetooth.enable> |
-| `printing` | `enable` | CUPS printing | <https://mynixos.com/search?q=services.printing.enable> |
+| `gaze` | `enable`, `rgbCamera` | face authentication via the `gaze` flake input's upstream module (`gazed` daemon, PAM modules). Face-auths `sudo` and `polkit-1` by default with password fallback; `rgbCamera` pins the RGB node; the module always provides `/etc/pam.d/dankshell` for the DMS lock screen. The GUI (`services.gaze.gui.enable`), an IR camera (`settings.cameras.ir` as `usb:VID:PID` plus `emitter_enabled`) and further tuning go through `services.gaze` directly; other PAM services opt in via `security.pam.services.<name>.gaze.enable`. Enroll with `gaze add-face`, check with `gaze doctor` | <https://gaze.gundulabs.com/guide/nixos.html> |
+| `bluetooth` | `enable`, `blueman` | Bluetooth stack and helper tools; `blueman` defaults off under niri, whose shells drive bluez themselves | <https://mynixos.com/search?q=hardware.bluetooth.enable> |
 
 ### Networking and access
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
 | `networking` | `networkmanager`, `resolved` | NetworkManager enablement, plus the DNS backend. `resolved` defaults to `networkmanager` and switches resolution to systemd-resolved instead of NetworkManager writing `/etc/resolv.conf` through openresolv (upstream's resolved module points NetworkManager at it and disables resolvconf on its own). Tailscale hosts need this: under openresolv tailscaled claims `resolv.conf` exclusively and forwards non-split queries to a snapshot of the real resolvers that nothing refreshes, so a link flap leaves every public lookup SERVFAILing until tailscaled restarts. `thkpd-pve1` opts out because its Pi-hole container publishes `0.0.0.0:53`, which collides with resolved's stub listener. | <https://mynixos.com/search?q=networking.networkmanager.enable>, <https://mynixos.com/search?q=services.resolved.enable> |
-| `ssh` | `enable`, `ports`, `passwordAuth`, `permitRootLogin`, `authorizedKeys` | OpenSSH server settings | <https://mynixos.com/search?q=services.openssh.enable> |
-| `tailscale` | `enable`, `useRoutingFeatures`, `acceptRoutes`, `extraUpFlags` | client and routing flags | <https://mynixos.com/search?q=services.tailscale.enable> |
-| `vpn.pia` | `enable`, `autoStart`, `server`, `port`, `credentialsFile` | PIA/OpenVPN workflow; expects SOPS when credentials are secret-backed | <https://mynixos.com/search?q=services.openvpn.servers> |
+| `ssh` | `enable` | OpenSSH server with the fleet's authorized keys for root and the primary user; password auth and `PermitRootLogin = "prohibit-password"` are `mkDefault`, so hosts tighten them through `services.openssh.settings` | <https://mynixos.com/search?q=services.openssh.enable> |
+| `tailscale` | `enable`, `acceptRoutes`, `acceptDns`, `extraUpFlags`, `secrets.authKey`, `authKeyFile` | client with both accept flags always passed to `tailscale up`; routing features default to `client` (`services.tailscale.useRoutingFeatures` overrides); `services.tailscale.serve` is used directly, and the module makes its unit wait for the backend | <https://mynixos.com/search?q=services.tailscale.enable> |
+| `vpn.pia` | `enable`, `credentialsFile` | PIA/OpenVPN workflow; expects SOPS when credentials are secret-backed | <https://mynixos.com/search?q=services.openvpn.servers> |
 | `kdeconnect` | `enable` | opens TCP+UDP 1714-1764 for KDE Connect. The daemon itself is a per-user thing and comes from the matching Home Manager module — see [HOME-MANAGER.md](HOME-MANAGER.md) | <https://mynixos.com/search?q=programs.kdeconnect.enable> |
 
 ### Packaging and applications
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `flatpak` | `enable`, `desktop`, `browsers`, `cad`, `electronics`, `gaming`, `extraPackages`, `unprivilegedRuntimeInstall` | wraps `nix-flatpak` with category toggles; every enabled category is concatenated with the host's `extraPackages` and deduped, so a host adds to the set rather than replacing it; `desktop` (Flatseal, LibreOffice, VLC, Moonlight, Warehouse) defaults to `packages.includeDesktop` and `gaming` (SGDBoop, Lutris) to `features.gaming.enable`, so either can be forced on or off per host; the root timer only updates the declared packages, so a desktop updater (KDE Discover) still handles the rest — `unprivilegedRuntimeInstall` adds a polkit rule granting `org.freedesktop.Flatpak.runtime-install` to active local sessions so a non-wheel user is not prompted for an admin password when an update pulls a new runtime branch | <https://mynixos.com/search?q=services.flatpak> |
+| `flatpak` | `enable`, `desktop`, `browsers`, `cad`, `gaming`, `extraPackages`, `unprivilegedRuntimeInstall` | wraps `nix-flatpak` with category toggles; every enabled category is concatenated with the host's `extraPackages` and deduped, so a host adds to the set rather than replacing it; `desktop` (Flatseal, LibreOffice, VLC, Moonlight, Warehouse) defaults to `packages.includeDesktop` and `gaming` (SGDBoop, Lutris) to `features.gaming.enable`, so either can be forced on or off per host; the root timer only updates the declared packages, so a desktop updater (KDE Discover) still handles the rest — `unprivilegedRuntimeInstall` adds a polkit rule granting `org.freedesktop.Flatpak.runtime-install` to active local sessions so a non-wheel user is not prompted for an admin password when an update pulls a new runtime branch | <https://mynixos.com/search?q=services.flatpak> |
 | `cachix` | `enable` | turns on repo Cachix integration; asserts SOPS is enabled | <https://mynixos.com/search?q=nix.settings.substituters> |
 | `onepassword` | `enable` | system-side 1Password integration | <https://mynixos.com/search?q=1password> |
 | `vscode` | `enable` | system package integration for VS Code | <https://mynixos.com/search?q=vscode> |
-| `wine` | `enable` | Wine support for Windows apps | <https://mynixos.com/search?q=wine> |
-| `helixnotes` | `enable`, `package`, `syncthing.{enable,path,id,label,devices}` | HelixNotes, a local Markdown notes app (Tauri; vaults are plain `.md` folders with app state in `.helixnotes/`). `syncthing.enable` declares the vault as a folder of the `syncthing` module, which it asserts is on, and applies upstream's ignore list from `stignore` beside the module — the per-device `state.json`, `sync_state.json`, `history/` and `trash/`, which conflict when synced. Shares are declared: `devices` must name entries of `services.syncthing.settings.devices`, because syncthing-init re-posts the folder on every start and would reset shares added in the web UI. App settings (`~/.config/helixnotes/`) are device-local and never synced | <https://helixnotes.com/docs>, <https://gitlab.com/ArkHost/HelixNotes> |
+| `helixnotes` | `enable`, `syncthing.{enable,path,id,label,devices}` | HelixNotes, a local Markdown notes app (Tauri; vaults are plain `.md` folders with app state in `.helixnotes/`). `syncthing.enable` declares the vault as a folder of the `syncthing` module, which it asserts is on, and applies upstream's ignore list from `stignore` beside the module — the per-device `state.json`, `sync_state.json`, `history/` and `trash/`, which conflict when synced. Shares are declared: `devices` must name entries of `services.syncthing.settings.devices`, because syncthing-init re-posts the folder on every start and would reset shares added in the web UI. App settings (`~/.config/helixnotes/`) are device-local and never synced | <https://helixnotes.com/docs>, <https://gitlab.com/ArkHost/HelixNotes> |
 
 ### Services and infrastructure
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `docker` | `enable`, `rootless`, `enableOnBoot`, `networks` | Docker engine plus optional named bridge networks | <https://mynixos.com/search?q=virtualisation.docker.enable> |
+| `docker` | `enable`, `networks` | Docker engine plus optional named bridge networks | <https://mynixos.com/search?q=virtualisation.docker.enable> |
 | `compose` | `projects.<name>` (`files`, `networks`, `envFile`, `prepare`, `runtimeDirectory`, `timeout`, `extraUpFlags`, `restartTriggers`, `snapshot.{dir,days}`) | shared scaffolding for compose projects as boot-time systemd oneshots — owns the unit ordering/lifecycle invariants and a `<name>-compose` day-2 wrapper; traefik, litellm, comfyui, immich, odysseus, and paperclip declare their projects through it. With `snapshot.dir` set, a read-only btrfs snapshot of that directory is taken before every start (after `down`, so the data is quiescent) and kept `snapshot.days` days beside it in `<dir>.snapshots`: the manual rollback for an image bump whose migration went wrong (see [Immich](#immich-immich), "Rollback"); the directory has to be a subvolume (`v` tmpfiles rule), and elsewhere the step only logs. systemd owns project lifecycle end to end: containers carry `restart: "no"` so docker never restores a project at boot behind the unit's back (which would race `ExecStartPre` and start containers before secrets are staged), and `PartOf=docker.service` brings projects back with the daemon since `Requires=` propagates stop but not restart. With the NVIDIA container toolkit enabled, every project also orders after `nvidia-container-toolkit-cdi-generator.service`: a driver change restarts the generator but not docker, and a GPU project restarted in the same switch would otherwise fail with `unresolvable CDI devices` while the spec is rewritten. Units retry on failure (`on-failure`, 30s, bounded by a 5-in-600s start limit): a project that builds or pulls needs a registry, and no ordering edge expresses “the internet is up”. Trade-off of `restart: "no"`: nothing restarts a container that crashes while the unit sits `active` — docker's policy used to cover that, and now does not | <https://docs.docker.com/compose/> |
-| `traefik` | `enable`, `dnsDomain`, `email`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dnsResolvers`, `rateLimit`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
-| `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `openFirewall`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
-| `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `stateDir`, `storageTemplate`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,modelTtl,ocr,local.{enable,device,memory}}`, `memory.{server,database}`, `tailnetService.{enable,name}`, `secrets.envSecret`, `mlServer.{enable,device,port,bind,allowedClients,memory,stateDir}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
-| `frigate` | `enable`, `configFile`, `stateDir`, `mediaDir`, `renderDevice`, `memory`, `shmSize`, `tls`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `coral.enable`, `secrets.{envSecret,sopsFile}` | NVR with object detection as a compose project whose only interface is a macvlan on the camera VLAN, so the router, not this host, decides who reaches it (traefik included, via a `url` route to the authenticated port 8971); `config.yml` is a host-local seed copied in once, then owned by Frigate; see [Frigate](#frigate-frigate) below | <https://docs.frigate.video/> |
-| `pinchflat` | `enable`, `publicHost`, `stateDir`, `stagingDir`, `downloadsDir`, `memory`, `secrets.{envSecret,sopsFile}` | Pinchflat-ngx (a maintained fork of Pinchflat) YouTube downloader as a compose project on traefik's network with no published port, so the `routes.pinchflat` docker route is the only way in; there is no login unless `secrets.envSecret` names a sops dotenv with `BASIC_AUTH_USERNAME`/`BASIC_AUTH_PASSWORD` (the app's only auth source: it has no UI for accounts), so leave it null only where everyone who can reach the hostname may control the app. The SQLite database stays on local disk in `stateDir` (snapshotted before every start; upstream warns WAL is unreliable on NFS); downloads complete in the local `stagingDir` and move to `downloadsDir`, a NAS mount the unit requires, as a whole set. CalVer image tags, so the bump hint widens `pattern=` like paperclip's | <https://github.com/TheBadFella/Pinchflat-NGX/wiki> |
-| `autoReboot` | `enable`, `schedule`, `randomizedDelay`, `warningMinutes`, `postpone.{duration,max}` | takes the pending reboot a kernel bump leaves behind: a timer compares `initrd`/`kernel`/`kernel-modules` between `/run/booted-system` and the system *profile* (the same test nixpkgs' `system.autoUpgrade` makes, and the profile rather than `/run/current-system` because `--boot` moves the profile without activating) and reboots only when they differ; with sessions open it warns first via `shutdown -r +N` (which wall-broadcasts) plus a `notify-send` per graphical session, and `reboot-postpone` defers it a bounded number of times; asserts `boot.kernel.enable`, so not for WSL hosts. Does not verify the host came back — a machine cannot report its own failure to return | <https://www.freedesktop.org/software/systemd/man/systemd.timer.html> |
-| `github-runner` | `enable`, `url`, `name`, `count`, `ephemeral`, `extraLabels`, `extraPackages`, `extraGroups`, `secrets.token`, `tokenFile` | native self-hosted GitHub Actions runner (`services.github-runners`); jobs share the host's `/nix/store` and nix-daemon, so there is no per-job disk budget; ephemeral by default since the repo is public — pair with "Require approval for all outside collaborators"; ephemeral runners are exempt from restart-on-switch (`restartIfChanged = false`), since a switch would cancel the job in flight — each picks up a changed unit, including a new `extraPackages` PATH, when its current job ends | <https://mynixos.com/search?q=services.github-runners> |
-| `deptui-agent` | `enable`, `watches.<name>` (`repo`, `branch`/`tag`, `interval`/`cron`, `hosts.<node>` flag sets), `settings`, `listen.{enable,address,port}`, `openFirewall`, `gitCryptKeyFile`, `secrets.{listenToken,gitCryptKey}`, `groupMembers`, `addToSystemPackages` | unattended deploy-rs runner (wraps `inputs.deptui.nixosModules.deptui-agent`); polls watched repos with `git ls-remote` and deploys from a private clone; runs as its own system user whose self-generated ssh public key sits in `ssh.authorizedKeys`; a watch that sets `git_crypt_key_file = gitCryptKeyFile` gets the base64 `secrets.gitCryptKey` sops secret decoded there at activation; the optional TCP listener exposes only bearer-token-gated kick/status for CI; control socket is group-gated — `groupMembers` grants `deptui-agent status`/`kick` without sudo | <https://github.com/jdguillot/deptui> |
-| `security` | `firejail` | lightweight sandboxing toggle | <https://mynixos.com/search?q=programs.firejail.enable> |
-| `sops` | `enable`, `defaultSopsFile`, `sshKeyPath`, `deployUserAgeKey` | wraps `sops-nix`; can derive a user age key from the host SSH key | <https://github.com/Mic92/sops-nix> |
-| `proxmox` | `enable`, `ipAddress`, `publishHostKeys.{enable,knownHostsFile,timeout}` | Proxmox VE via `proxmox-nixos`, plus the wiring a stock Debian node gets from its postinst and a NixOS node does not: root's `known_hosts` linked at the cluster file, and a boot-time oneshot that publishes this node's host keys into it under both hostname and IP; see [Proxmox](#proxmox-proxmox) below | <https://github.com/SaumonNet/proxmox-nixos> |
+| `traefik` | `enable`, `dnsDomain`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); the ACME account email is `personal-info/acme-email` in `secrets/secrets_common.yaml`, filled into `traefik.toml` as a sops template at activation, so it is in neither the repo nor the store; `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
+| `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
+| `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,ocr,local.device}`, `memory.server`, `tailnetService.enable`, `secrets.envSecret`, `mlServer.{enable,allowedClients}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
+| `frigate` | `enable`, `configFile`, `mediaDir`, `renderDevice`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `coral.enable`, `secrets.{envSecret,sopsFile}` | NVR with object detection as a compose project whose only interface is a macvlan on the camera VLAN, so the router, not this host, decides who reaches it (traefik included, via a `url` route to the authenticated port 8971); `config.yml` is a host-local seed copied in once, then owned by Frigate; see [Frigate](#frigate-frigate) below | <https://docs.frigate.video/> |
+| `pinchflat` | `enable`, `publicHost`, `downloadsDir`, `secrets.{envSecret,sopsFile}` | Pinchflat-ngx (a maintained fork of Pinchflat) YouTube downloader as a compose project on traefik's network with no published port, so the `routes.pinchflat` docker route is the only way in; there is no login unless `secrets.envSecret` names a sops dotenv with `BASIC_AUTH_USERNAME`/`BASIC_AUTH_PASSWORD` (the app's only auth source: it has no UI for accounts), so leave it null only where everyone who can reach the hostname may control the app. The SQLite database stays on local disk in `/var/lib/pinchflat` (snapshotted before every start; upstream warns WAL is unreliable on NFS); downloads complete in the local `/var/cache/pinchflat` and move to `downloadsDir`, a NAS mount the unit requires, as a whole set. CalVer image tags, so the bump hint widens `pattern=` like paperclip's | <https://github.com/TheBadFella/Pinchflat-NGX/wiki> |
+| `github-runner` | `enable`, `url`, `count`, `extraPackages`, `extraGroups`, `secrets.token`, `tokenFile` | native self-hosted GitHub Actions runner (`services.github-runners`); jobs share the host's `/nix/store` and nix-daemon, so there is no per-job disk budget; always ephemeral since the repo is public — pair with "Require approval for all outside collaborators"; ephemeral runners are exempt from restart-on-switch (`restartIfChanged = false`), since a switch would cancel the job in flight — each picks up a changed unit, including a new `extraPackages` PATH, when its current job ends | <https://mynixos.com/search?q=services.github-runners> |
+| `deptui-agent` | `enable`, `watches.<name>` (`repo`, `branch`/`tag`, `interval`/`cron`, `hosts.<node>` flag sets), `listen.enable`, `gitCryptKeyFile`, `secrets.{listenToken,gitCryptKey}` | unattended deploy-rs runner (wraps `inputs.deptui.nixosModules.deptui-agent`); polls watched repos with `git ls-remote` and deploys from a private clone; runs as its own system user whose self-generated ssh public key sits in `ssh.authorizedKeys`; a watch that sets `git_crypt_key_file = gitCryptKeyFile` gets the base64 `secrets.gitCryptKey` sops secret decoded there at activation; the optional TCP listener exposes only bearer-token-gated kick/status for CI; control socket is group-gated — the primary user is in the group, so `deptui-agent status`/`kick` work without sudo; the listener binds `0.0.0.0:7337` and is opened with `services.deptui-agent.openFirewall` | <https://github.com/jdguillot/deptui> |
+| `sops` | `enable` (default on), `deployUserAgeKey` | wraps `sops-nix` over `secrets/secrets.yaml`, decrypting with the host SSH key; can derive a user age key from it | <https://github.com/Mic92/sops-nix> |
+| `proxmox` | `enable`, `ipAddress` | Proxmox VE via `proxmox-nixos`, plus the wiring a stock Debian node gets from its postinst and a NixOS node does not: root's `known_hosts` linked at the cluster file, and a boot-time oneshot that publishes this node's host keys into it under both hostname and IP; see [Proxmox](#proxmox-proxmox) below | <https://github.com/SaumonNet/proxmox-nixos> |
 
 #### Immich (`immich`)
 
@@ -310,9 +295,9 @@ then, with the storage template on, moves them to
 | --- | --- | --- |
 | `/data` | `dataDir` (NAS export) | staging, profile pictures, DB dumps, the `library/` root |
 | `/data/library/<label>` | `libraries.<label>` (one NAS export per user) | that user's originals, on their own export |
-| `/data/thumbs`, `/data/encoded-video` | `stateDir` (local disk) | regenerable, latency-sensitive |
-| Postgres data | `stateDir/postgres` (local disk) | upstream does not support Postgres on NFS |
-| Job queue (Valkey) | `stateDir/redis` (local disk) | pending jobs survive a container recreate; upstream's compose has no volume here and loses the queue on every `down`/deploy |
+| `/data/thumbs`, `/data/encoded-video` | `/var/lib/immich` (local disk) | regenerable, latency-sensitive |
+| Postgres data | `/var/lib/immich/postgres` (local disk) | upstream does not support Postgres on NFS |
+| Job queue (Valkey) | `/var/lib/immich/redis` (local disk) | pending jobs survive a container recreate; upstream's compose has no volume here and loses the queue on every `down`/deploy |
 
 A per-user mount is a separate filesystem, so the staging-to-library move
 fails with `EXDEV` and Immich falls back to copy-verify-delete: every upload
@@ -333,8 +318,8 @@ the example) and the module orders the compose unit after them with
   before that user uploads anything. The label is a path component of every
   stored file and cannot change later.
 - The storage template is on from the first start (the module's config
-  file). Change `storageTemplate` later only together with the "Storage
-  Template Migration" job.
+  file, `{{y}}/{{y}}-{{MM}}/{{filename}}`). Change it later only together
+  with the "Storage Template Migration" job.
 - Immich owns the files it writes: a delete in Immich deletes on the NAS
   once the trash window (30 days) passes, and deleting a user deletes that
   user's folder contents.
@@ -380,11 +365,10 @@ policy needs a grant to `svc:<name>` on port 443 plus approval of the host
 `publicHost`, which resolves only on the LAN.
 
 **Machine learning.** `machineLearning.urls` lists remote ML servers in
-order; the local container (default on) is appended last as the fallback and
-capped by `machineLearning.local.memory`, with models unloading after
-`modelTtl` seconds idle. A GPU host runs the standalone role:
-`immich.mlServer.enable` with `device = "cuda"` and `allowedClients` set to
-the server's IP. Published container ports bypass the NixOS INPUT chain, so
+order; the local container is appended last as the fallback, capped at 3g,
+with models unloading after 300 seconds idle. A GPU host runs the standalone
+role (CUDA image, port 3003): `immich.mlServer.enable` with `allowedClients`
+set to the server's IP. Published container ports bypass the NixOS INPUT chain, so
 the allowlist is an iptables chain hooked into `DOCKER-USER`. Remote ML does
 smart search, face detection and OCR; face *recognition* (clustering) always
 runs in the server. The ML image must match the server version, which is why
@@ -432,8 +416,8 @@ v3 with those notes and a before-deploying note in the pull request
 it when upstream's own compose file does, because the server refuses an
 extension version outside its range and updates the extension one way.
 
-**Rollback.** The compose unit snapshots `stateDir` read-only before every
-start, after the previous `down`, into `stateDir.snapshots/<timestamp>`
+**Rollback.** The compose unit snapshots `/var/lib/immich` read-only before every
+start, after the previous `down`, into `/var/lib/immich.snapshots/<timestamp>`
 (kept 14 days). When a bump goes wrong:
 
 ```bash
@@ -444,12 +428,12 @@ sudo btrfs subvolume snapshot /var/lib/immich.snapshots/<timestamp> /var/lib/imm
 ```
 
 Reverting in git is the durable half; the deploy agent would otherwise
-redeploy the new tag on its next poll. `stateDir` has to be a btrfs
+redeploy the new tag on its next poll. `/var/lib/immich` has to be a btrfs
 subvolume for any of this: the tmpfiles rule creates one on a fresh host,
 and an existing directory is converted once, with the unit stopped, by
 moving it aside, creating the subvolume, and moving the contents back.
 
-**Recovery.** `stateDir/postgres` is the only state a rebuild cannot
+**Recovery.** `/var/lib/immich/postgres` is the only state a rebuild cannot
 recreate. Restore per <https://docs.immich.app/administration/backup-and-restore>
 from the newest dump in `dataDir/backups`, with the same `version`.
 
@@ -470,7 +454,7 @@ way through `network.gateway`. Image pulls are the docker daemon's, on the
 host's network, so the container itself needs no Internet.
 
 **Seeded, writable config.** `configFile` (a native Frigate `config.yml`
-kept in the host's folder) is copied to `stateDir/config/config.yml` by the
+kept in the host's folder) is copied to `/var/lib/frigate/config/config.yml` by the
 unit's prepare step only when that file is absent. From then on it is
 Frigate's: the UI editor and mask/zone saves write it, and Frigate migrates
 it itself on a version bump. The repo copy is a reference: pull UI edits
@@ -486,11 +470,11 @@ resolved values, before pulling it back.
 **Pinned to a minor line.** Frigate's 0.x minors are its breaking releases,
 so the image line carries `# bump: pattern=^0\.18\.[0-9]+$` and the weekly
 bump takes patch releases only. A minor upgrade is a manual change; the
-unit snapshots `stateDir` (the SQLite DB and the live config) before every
+unit snapshots `/var/lib/frigate` (the SQLite DB and the live config) before every
 start, and the rollback is the same as Immich's above with `frigate` in
 place of `immich`.
 
-Storage: `stateDir` is local disk (SQLite on NFS risks corruption);
+Storage: `/var/lib/frigate` is local disk (SQLite on NFS risks corruption);
 `mediaDir` is the NAS mount for recordings, ordered with
 `RequiresMountsFor` so a missing mount fails the unit instead of filling
 the root filesystem. `renderDevice` is renamed to `/dev/dri/renderD128`
@@ -530,7 +514,7 @@ boot, keyed under **both** the hostname and `ipAddress`. Both forms matter:
 SSH by IP fails independently of SSH by name, so a name-only entry works
 until something dials the IP — a partial failure that looks intermittent.
 The unit is idempotent (field comparison, not `grep`, since an IP's dots are
-regex wildcards), waits up to `publishHostKeys.timeout` for pmxcfs to mount
+regex wildcards), waits up to 180 seconds for pmxcfs to mount
 and the node to become quorate, and exits 0 rather than failing a boot that
 never reaches quorum.
 
@@ -538,12 +522,12 @@ never reaches quorum.
 host-key side; these steps stay manual:
 
 1. Add the host to `hosts/default.nix` and set `cyberfighter.features.proxmox`
-   (`enable`, `ipAddress`) plus `features.ssh.additionalRootKeys` with the
-   other nodes' root keys.
+   (`enable`, `ipAddress`) plus `users.users.root.openssh.authorizedKeys.keys`
+   with the other nodes' root keys.
 2. Deploy, then fill in `system.hostKey` from the generated
    `/etc/ssh/ssh_host_ed25519_key.pub` — chicken-and-egg, the key has to exist
    first. `modules/core/known-hosts` then pins it fleet-wide.
-3. Add this node's root key to the other hosts' `additionalRootKeys`.
+3. Add this node's root key to the other hosts' root authorized keys.
 4. `pvecm add` to join. Check quorum has margin first: the threshold is
    `floor(N/2)+1`, so confirm the cluster stays quorate with this node down.
 5. After the join, confirm every path both ways — each node to each other, by
@@ -559,27 +543,25 @@ read-only everywhere, not just on the nodes that left.
 own `enable`, so turning on one does not pull in the others.
 
 The split that matters: **`ollama` serves models, everything else consumes
-them.** Agents (`ai.hermes` natively, `ai.odysseus` from a container) point their
+them.** Agents (Hermes natively, `ai.odysseus` from a container) point their
 `base_url` at one shared server. Letting each agent bring its own runtime means
 N copies of the weights resident on one GPU.
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `ai.ollama` | `enable`, `acceleration`, `modelsDir`, `models`, `syncModels`, `host`, `port`, `exposeToContainers`, `keepAlive`, `maxLoadedModels`, `numParallel`, `flashAttention`, `kvCacheType`, `groupMembers`, `environmentVariables` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
-| `ai.hermes` | `enable`, `configFile`, `model`, `settings`, `mcpServers`, `stateDir`, `workingDirectory`, `addToSystemPackages`, `extraPackages`, `environment`, `extraEnvironmentFiles`, `secrets.envSecret`, `secrets.sopsFile`, `apiServer.*`, `backend.*`, `container.*` | wraps `hermes-agent.nixosModules.default`; runs the Hermes gateway as a system service for a service-driven agent; a person's own agent uses the Home Manager `hermes` module | <https://hermes-agent.nousresearch.com/docs/getting-started/nix-setup> |
-| `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `hermesGateway`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
-| `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
-| `searxng` | `enable`, `package`, `listen`, `port`, `baseUrl`, `jsonApi`, `limiter`, `openFirewall`, `exposeToContainers`, `secretKeyFile`, `settings` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
-| `ai.comfyui` | `enable`, `modelsDir`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
-| `ai.comfyui.server` | `enable`, `bind`, `port`, `cliArgs`, `dataDir`, `userDataDir`, `user`, `group` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
-| `ai.comfyui.openaiApi` | `enable`, `comfyuiUrl`, `listen`, `port`, `workflows`, `freeAfterRun`, `timeout`, `exposeToContainers` | translates `/v1/images/generations` to a ComfyUI workflow run, so image clients can use ComfyUI as a model | <https://docs.comfy.org/development/comfyui-server/comms_routes> |
+| `ai.ollama` | `enable`, `models`, `derivedModels`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
+| `ai.paperclip` | `enable`, `publicHost`, `disableSignUp`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
+| `ai.odysseus` | `enable`, `allowedOrigins`, `bundledSearxng`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
+| `searxng` | `enable`, `port`, `baseUrl`, `openFirewall`, `exposeToContainers`, `secretKeyFile` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
+| `ai.comfyui` | `enable`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
+| `ai.comfyui.server` | `enable`, `publicHost` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
+| `ai.comfyui.openaiApi` | `enable`, `exposeToContainers` | translates `/v1/images/generations` to a ComfyUI workflow run, so image clients can use ComfyUI as a model | <https://docs.comfy.org/development/comfyui-server/comms_routes> |
 
 #### Local inference (`ai.ollama`)
 
-`acceleration` picks a package variant (`ollama-cuda`, `-rocm`, `-vulkan`,
-`-cpu`); the upstream `services.ollama.acceleration` option no longer exists.
-CUDA and ROCm variants are **not** in `cache.nixos.org` -- CUDA is unfree, so
-Hydra never builds them. `cyberfighter.nix` ships `cache.nixos-cuda.org` for
+The module runs the `ollama-cuda` package variant and stores weights in
+`/var/lib/models`. The CUDA variant is **not** in `cache.nixos.org` -- CUDA
+is unfree, so Hydra never builds it. `cyberfighter.nix` ships `cache.nixos-cuda.org` for
 this reason; without a substituter that has them, a rebuild compiles Ollama
 locally.
 
@@ -599,8 +581,8 @@ VRAM is the binding constraint, and it is spent on more than weights:
 
 ```text
 weights   = params x bits_per_weight / 8      Q4_K_M ~ 4.8bpw, Q6_K ~ 6.6bpw
-KV cache  = 6-10GB at 64-128K context         halved by kvCacheType = "q8_0"
-            scales with numParallel
+KV cache  = 6-10GB at 64-128K context         halved by the q8_0 KV cache type
+            scales with parallel slots (fixed at 1)
 desktop   = 1-2GB if a compositor shares the GPU
 ```
 
@@ -609,14 +591,19 @@ generally beats a higher one at low context. Pin exact tags in `models` --
 a floating tag like `:30b` can change quantisation upstream and move the budget
 out from under you.
 
-`maxLoadedModels = 2` is the useful default whenever an agent uses a small
-auxiliary model for side tasks (compression, title generation, tool-call
-judging). With one slot, every side call evicts the primary model and pays a
-multi-gigabyte reload.
+Two models stay resident at once (`OLLAMA_MAX_LOADED_MODELS = 2`): an agent
+that uses a small auxiliary model for side tasks (compression, title
+generation, tool-call judging) would otherwise evict the primary on every
+side call and pay a multi-gigabyte reload.
 
-`keepAlive` trades warm-start latency against handing the card back. `"-1"`
-pins forever, which is right for a headless box and wrong for one that also
-games.
+An idle model is unloaded after 30 minutes (`OLLAMA_KEEP_ALIVE`), trading
+warm-start latency against handing the card back. `"-1"` pins forever, which
+is right for a headless box and wrong for one that also games.
+
+These, flash attention and the KV cache type are fixed in the module; context
+length is the per-host knob (`contextLength`). Anything else goes through
+`services.ollama.environmentVariables`, as ryzn-server does for
+`OLLAMA_GPU_OVERHEAD`.
 
 #### Hugging Face models
 
@@ -631,11 +618,9 @@ gets `Q4_K_M` when the repo has it, otherwise whatever Ollama considers
 reasonable; always name it explicitly when VRAM is tight. Quant tags are
 case-insensitive and the full `.gguf` filename works as a tag too.
 
-Models pulled by hand persist: with `syncModels = false` (the default) the
-loader unit only ever runs `ollama pull` on the declared list and never
-reconciles. Pull ad hoc to evaluate, then paste the exact `ollama list` name
-into `models` for reproducibility. Setting `syncModels = true` makes the next
-deploy delete everything not declared.
+Models pulled by hand persist: the loader unit only ever runs `ollama pull`
+on the declared list and never reconciles. Pull ad hoc to evaluate, then paste
+the exact `ollama list` name into `models` for reproducibility.
 
 **Gated and private repos use two different credentials**, and it is easy to set
 up the wrong one:
@@ -674,21 +659,15 @@ Native host clients should still use loopback. Hermes in particular: upstream's
 `runtime_provider.py` only trusts a configured `base_url` to back bare `custom`
 provider resolution when the host is loopback.
 
-#### Two configuration modes
-
-`configFile` defaults to `null`: `config.yaml` is generated from `model`,
-`settings` and `mcpServers`, deep-merged with runtime edits on disk.
-
-Point `configFile` at a host's own YAML to install it verbatim as
-`$HERMES_HOME/config.yaml` instead -- the whole agent behaviour then lives in
-one readable file (see `hosts/ryzn-server/hermes-config.yaml`). In that mode
-upstream ignores `settings` entirely, so `model`, `settings` and `mcpServers`
-are rejected by an assertion -- edit the YAML instead.
-
-Everything outside `config.yaml` (state dir, backend, container mode, secrets)
-works the same in both modes.
-
 #### Pointing Hermes at a local model
+
+Hermes runs per user, through the Home Manager module
+(`cyberfighter.features.hermes`, see [HOME-MANAGER](HOME-MANAGER.md)).
+Upstream's CLI attaches to the gateway's socket and refuses
+(`unsafe_control_path`) unless the caller's uid owns `HERMES_HOME`, so a
+system gateway under its own user cannot back a person's interactive use.
+Its `config.yaml` is the host's own file
+(`hosts/ryzn-server/hermes-config.yaml`).
 
 Upstream routes every OpenAI-compatible endpoint through one provider profile,
 `custom` (aliases: `ollama`, `local`, `vllm`, `llamacpp`). It takes no API key
@@ -722,57 +701,6 @@ auxiliary providers as experimental, and sanctions exactly this split: text-only
 tasks (compression, titles) on the local endpoint, vision left on `"auto"`
 because it needs a multimodal model.
 
-#### Secrets
-
-`secrets.envSecret` (default `"hermes-env"`) names a key in the SOPS file holding
-a dotenv blob, which sops-nix decrypts and the module appends to
-`$HERMES_HOME/.env`:
-
-```yaml
-# secrets/secrets.yaml
-hermes-env: |
-  ANTHROPIC_API_KEY=sk-ant-...
-  OPENROUTER_API_KEY=sk-or-...
-```
-
-The module declares the `sops.secrets` entry itself, so the host only needs
-`cyberfighter.features.sops.enable = true`. API keys must never go in
-`config.yaml`, `settings`, or `environment` -- those all land in the
-world-readable Nix store.
-
-#### Personal use runs as the user (`cyberfighter.features.hermes`)
-
-Upstream's CLI no longer runs sessions itself: it attaches to the gateway's
-socket and refuses (`unsafe_control_path`) unless the caller's uid owns
-`HERMES_HOME`. A system gateway under its own user therefore cannot back a
-person's interactive use, and sharing its home through a group is no longer
-possible. A person's agent runs through the Home Manager module instead (see
-[HOME-MANAGER](HOME-MANAGER.md)); this NixOS module is for a gateway that only
-services drive, operated with `sudo -u hermes -H hermes`.
-
-#### Backend and container mode
-
-`backend.mode` (`none`/`serve`/`dashboard`) starts a second unit,
-`hermes-backend`, serving `/api/ws` and `/api/pty` for Hermes Desktop, plus the
-admin panel in `dashboard` mode. Binding to a non-loopback address turns on the
-auth gate, so set `backend.sessionTokenSecret` too (the module warns if you do
-not). `backend.waitFor = "interface"` with `backend.interfaceName = "tailscale0"`
-avoids the boot race against `tailscaled`.
-
-`container.enable = true` runs the gateway in an Ubuntu OCI container with a
-persistent writable layer, so the agent can `apt`/`pip`/`npm` install things that
-survive restarts. Upstream forbids combining it with a backend.
-
-#### Service management
-
-```bash
-systemctl status hermes-agent
-journalctl -u hermes-agent -f
-```
-
-Mutating CLI commands (`hermes setup`, `hermes config edit`) are blocked on
-Nix-managed installs; change the Nix config and rebuild instead.
-
 #### ComfyUI as an image model (`ai.comfyui.openaiApi`)
 
 Odysseus, and anything else built for `gpt-image`/`dall-e`, expects an image
@@ -787,9 +715,9 @@ and exists precisely so a second diffusion runtime never lands on the same GPU.
 
 **Be clear about the tradeoff.** A ComfyUI graph gets flattened to
 prompt-in/image-out. Anything a workflow does beyond that -- ControlNet, LoRA
-stacks, upscale chains, custom nodes -- is invisible to the caller. `workflows`
-is how you get that expressiveness back: one file per exposed model, and the
-attribute name is the model id clients select.
+stacks, upscale chains, custom nodes -- is invisible to the caller. The
+`workflows` set in the module is how you get that expressiveness back: one
+file per exposed model, and the attribute name is the model id clients select.
 
 Workflow files are ComfyUI's **API format** -- "Save (API Format)" in the web
 UI, not the editor format the canvas saves by default. Build the graph in
@@ -822,7 +750,7 @@ curl -s localhost:7860/v1/models          # exposed workflow names
 systemctl status comfyui-openai-shim
 ```
 
-##### VRAM: `freeAfterRun` is load-bearing
+##### VRAM: freeing after every run is load-bearing
 
 ComfyUI keeps a checkpoint resident in VRAM indefinitely after a run. On a card
 it shares with Ollama that is not a cache, it is a leak. Measured here: a single
@@ -836,18 +764,18 @@ ollama[1286]: Load failed ... timed out waiting for llama-server to start
 -- and every Odysseus chat turn failed, with nothing in Odysseus's own logs to
 explain why.
 
-`freeAfterRun` (on by default) calls ComfyUI's `POST /free` after every run,
+The shim (`--free-after-run`) calls ComfyUI's `POST /free` after every run,
 including a run that failed *after* loading the checkpoint, which holds just as
 much. Measured across one generation:
 
 ```text
 before  1,445 MiB
 peak   16,549 MiB
-after   1,445 MiB      # without freeAfterRun this stays at ~17.5GB
+after   1,445 MiB      # without the free this stays at ~17.5GB
 ```
 
 The cost is a cold checkpoint read on the next image -- about 25s of a 29s
-512x512 schnell run. Same trade as `ai.ollama.keepAlive`, for the same reason:
+512x512 schnell run. Same trade as Ollama's keep-alive, for the same reason:
 on a box that also games and serves LLMs, no single runtime gets to pin the GPU.
 Turn it off only where ComfyUI owns the card.
 
@@ -873,8 +801,9 @@ down with it, and its `settings.yml` comes from upstream's source tree plus a
 named volume rather than from this repo. Running one natively inverts that --
 search is a service, and Odysseus is a client of it (`bundledSearxng = false`).
 
-**`jsonApi` is the setting that matters.** Upstream serves `formats: [html]`
-only, and every programmatic client needs `json`. Get it wrong and the failure
+**The JSON format is the setting that matters**, so the module always serves
+`formats: [html, json]`. Upstream serves `[html]` only, and every
+programmatic client needs `json`. Get it wrong and the failure
 is silent in the worst way: the web UI keeps working perfectly while API callers
 get a bare 403. This one line is the entire reason Odysseus ships a custom
 `settings.yml` with its bundled container.
@@ -894,11 +823,11 @@ into the OpenSearch descriptor -- what makes "add to browser search engines"
 work -- and into image-proxy links; left unset those point at localhost and only
 resolve on the host itself.
 
-`limiter` (rate limiting and bot detection, which pulls in a local Redis) is off
-by default and should usually stay off here. It exists to keep scrapers off a
-*public* instance and cannot tell them apart from your own API clients, so
-turning it on without adding those clients to the limiter's pass list is the
-normal way JSON search starts returning 429 to Odysseus.
+The limiter (rate limiting and bot detection, which pulls in a local Redis) is
+off. It exists to keep scrapers off a *public* instance and cannot tell them
+apart from your own API clients, so turning it on without adding those clients
+to its pass list is the normal way JSON search starts returning 429 to
+Odysseus.
 
 The `server.secret_key` signs session cookies and must not go in the
 world-readable store. `secretKeyFile` takes a SOPS-managed environment file
@@ -916,31 +845,24 @@ A self-hosted AI workspace -- chat, agents, deep research, documents, email,
 notes, calendar -- bundling ChromaDB, SearXNG and ntfy alongside itself.
 
 Upstream publishes **no image and no release tags**, so `build: .` off a source
-tree is the supported install. The module pins that tree with `fetchFromGitHub`
-(`main`, upstream's curated branch; `dev` is the default and moves faster) and a
-systemd oneshot runs `docker compose up -d --build`. Same call as ComfyUI: a bad
-upstream commit can never block a `nixos-rebuild`, and the image tag -- here, the
-`src` rev -- is the only version pin.
-
-`src` is the sole thing to bump:
-
-```bash
-nix-prefetch-url --unpack https://github.com/odysseus-dev/odysseus/archive/<rev>.tar.gz
-nix hash convert --to sri --hash-algo sha256 <output>
-```
+tree is the supported install. The module pins that tree as the tack pin
+`odysseus` (upstream's `dev` branch, where fixes land first) and a systemd
+oneshot runs `docker compose up -d --build`. Same call as ComfyUI: a bad
+upstream commit can never block a `nixos-rebuild`, and the image tag -- here,
+the pinned rev -- is the only version pin. `tack update odysseus` bumps it.
 
 Two details the compose invocation depends on:
 
 - **`-p odysseus`.** The project directory is a store path, so without an
-  explicit project name every `src` bump renames the project and orphans its
+  explicit project name every source bump renames the project and orphans its
   named volumes (`odysseus_chromadb-data`, `odysseus_searxng-data`).
-- **`bridgeName`.** Compose would name its bridge `br-<random>`, and the
+- **The bridge name.** Compose would name its bridge `br-<random>`, and the
   firewall hole `ai.ollama` opens is per-interface. `host-gateway` resolves to
   `docker0`'s address, but the packet still *arrives* on the compose bridge, so
   `exposeToContainers`' `docker0` rule never matches it. The module pins the
-  interface name and opens `ai.ollama.port` on it.
+  interface name (`br-odysseus`) and opens `ai.ollama.port` on it.
 
-`ollamaBaseUrl` defaults to `http://host.docker.internal:<port>/v1` whenever
+`OLLAMA_BASE_URL` is `http://host.docker.internal:<port>/v1` whenever
 `ai.ollama` is enabled with `exposeToContainers`. The `/v1` suffix is required;
 the bare root 404s.
 
@@ -952,12 +874,12 @@ reason -- without it, `extraEnv` would silently do nothing.
 
 ##### Patches
 
-`patches` applies to `src` before the image is built, via `applyPatches`. Kept
-separate from `src` so pointing that at a working clone keeps them, and so
-dropping one when it lands upstream is a one-line change rather than a re-pin.
+The module applies its `patches/` to the pinned source before the image is
+built, via `applyPatches`, so dropping one when it lands upstream is a
+one-line change rather than a re-pin.
 Each file carries its upstream issue in a header comment.
 
-The default one fixes **deep research against a local model**. Upstream probes
+The first fixes **deep research against a local model**. Upstream probes
 the endpoint before starting research (`src/research_handler.py`, a `"hi"` with
 `max_tokens=5`) using a hardcoded `timeout=15, max_retries=1`. A cold model load
 loses that race, so research fails outright unless an earlier chat happened to
@@ -968,8 +890,7 @@ is exactly why "say hello first, then research" works.
 That is upstream [#4620](https://github.com/odysseus-dev/odysseus/issues/4620),
 still open; PR #4628 proposed this same fix and was closed unmerged. The patch
 makes the value read `ODYSSEUS_RESEARCH_PROBE_TIMEOUT`, which
-`researchProbeTimeout` sets (default 180). Size it against a *cold* load, not a
-warm one.
+the module sets to 180. Size it against a *cold* load, not a warm one.
 
 A related trap when debugging this: `DEAD_HOST_COOLDOWN = 20.0` in
 `src/llm_core.py` marks a host dead after a connect failure and fast-fails
@@ -978,8 +899,8 @@ everything to it for 20s, so an immediate retry also goes nowhere.
 ##### Dropping the bundled SearXNG
 
 `bundledSearxng = false` removes the SearXNG container from the compose project
-and points `SEARXNG_INSTANCE` at something else -- `searxng` on the host by
-default, or `searxngInstance` explicitly. ChromaDB and ntfy are untouched.
+and points `SEARXNG_INSTANCE` at `searxng` on the host. ChromaDB and ntfy are
+untouched.
 
 Upstream ships no switch for this: the service carries no profile, and odysseus
 waits on its healthcheck unconditionally. So the override does it with two YAML
@@ -1002,10 +923,11 @@ pairing. And Odysseus stores a `search_url` in its own settings that wins over
 `SEARXNG_INSTANCE` whenever it is non-empty, so a value set in the UI silently
 overrides anything configured here; leave that field blank to defer to Nix.
 
-Ports: the UI on `bind`:`port`, and loopback-only `8100` (ChromaDB), `8080`
+Ports: the UI on `127.0.0.1:7000`, and loopback-only `8100` (ChromaDB), `8080`
 (SearXNG, when bundled) and `8091` (ntfy). Docker publishes these with its
 own DNAT rules, which never traverse the INPUT chain `networking.firewall`
-manages -- `bind` and `auth` are the whole access-control story.
+manages -- the loopback bind and the app's own login are the whole
+access-control story.
 
 The first admin password is printed once:
 
@@ -1030,13 +952,13 @@ The module runs upstream's `docker/docker-compose.yml` shape (server +
 `postgres:17-alpine`) with the published `ghcr.io/paperclipai/paperclip` image
 pinned by tag, in `authenticated`/`private` mode, behind a traefik route
 (`publicHost`, `chain-no-auth`: Paperclip has its own login). The server also
-publishes `127.0.0.1:<port>` for the host-side Hermes gateway's callbacks.
+publishes `127.0.0.1:<port>` for host-local clients.
 Telemetry (`PAPERCLIP_TELEMETRY_DISABLED`, `DO_NOT_TRACK`), the announcements
 feed and Claude Code's non-essential traffic are switched off in the compose
 file, and `PAPERCLIP_SECRETS_STRICT_MODE` forces agent API keys to be secret
 references rather than inline values.
 
-State is `stateDir` (default `/var/lib/paperclip`): `postgres/` and `data/`
+State is `/var/lib/paperclip`: `postgres/` and `data/`
 (`PAPERCLIP_HOME`, holding the secrets master key, uploads and agent
 workspaces). Paperclip's encrypted secrets restore only with both the
 database and that key, so one `snapshot.dir` covers the pair.
@@ -1045,12 +967,12 @@ The image tag is CalVer (`2026.1012.0`). The weekly bump's derived pattern
 freezes the first number, which here is the year, so the `# bump:` comment
 widens it to `^[0-9]+\.[0-9]+\.[0-9]+$` (stable tags, no `-cloud`).
 
-##### Local models for OpenCode agents (`localGateway`)
+##### Local models for OpenCode agents
 
 Paperclip `2026.1012.0` has no custom-gateway AI connection (it validates API
 keys against fixed provider endpoints), so the module registers LiteLLM as an
 OpenCode provider in the server env instead: `PAPERCLIP_OPENCODE_PROVIDERS`
-names a `litellm` provider at `localGateway.baseUrl`, keyed by
+names a `litellm` provider at `http://litellm:4000/v1`, keyed by
 `PAPERCLIP_LITELLM_KEY` from `paperclip-env`. The opencode_local adapter
 falls back to the server env when an agent sets none, so every OpenCode agent
 -- including workers the CEO hires, which cannot be given arbitrary env --
@@ -1085,41 +1007,17 @@ sudo litellm-keys generate paperclip-claude --models claude-verify --budget 15 -
 sudo litellm-keys generate paperclip-local --models team-coder,team-small
 ```
 
-##### Hermes as a worker (`hermesGateway`)
-
-Needs the system `ai.hermes` gateway, i.e. a Hermes only services drive.
-ryzn-server leaves it off: its Hermes is personal and runs as the user, and
-a worker that can reach it would inherit everything that user can do.
-
-The `hermes_gateway` adapter calls a running Hermes API server
-(`POST /v1/runs` + SSE), so Hermes keeps its own tools, memory and
-local-model config and Paperclip only dispatches tickets. Hermes runs
-natively and Paperclip in a container, so loopback is not shared:
-`ai.hermes.apiServer.enable` binds the API server on `0.0.0.0` and
-`hermesGateway = true` opens its port on `br-paperclip` only (the LAN and the
-tailnet are still firewalled). The API server stays off until `API_SERVER_KEY`
-(16+ characters) is in `hermes-env`.
-
-The adapter refuses plain HTTP to anything but loopback unless the agent's
-config sets `dangerouslyAllowInsecureRemoteHttp: true`. Set it: the hop is
-`host.docker.internal` across a local bridge and never leaves the kernel. The
-alternative the adapter wants, HTTPS through a reverse proxy, would put an API
-that runs terminal commands as the hermes user on the LAN-facing traefik --
-a strictly larger exposure than the flag. Two keys stay distinct:
-`API_SERVER_KEY` (Paperclip -> Hermes) and the agent key Hermes claims after
-approval (Hermes -> Paperclip, at `http://127.0.0.1:3100`).
-
 ##### Intended org chart
 
 - **CEO:** `claude_local` on a Claude connection signed in during onboarding.
   It plans, hires and delegates; enable board approval for hires so it cannot
   bind a company secret to a new agent unreviewed.
-- **Workers:** `opencode_local` on `litellm/team-coder` (see `localGateway`).
+- **Workers:** `opencode_local` on `litellm/team-coder` (see "Local models for OpenCode agents").
 - **Credentialed workers:** each gets only the secrets you bind to it -- the
   CEO cannot bind arbitrary secrets on hires. Git access, for example, is a
   Forgejo bot-account token as a Paperclip secret plus `GIT_CONFIG_*` env
   that turns it into a credential helper, so nothing lands on disk.
-  Hermes is not a worker: it runs as the user (`hermesGateway` stays off).
+  Hermes is not a worker: it runs as the user.
 - **Reviewer:** a `claude_local` agent, model `claude-verify`, with only the
   `paperclip-claude` key bound. It is the review-stage participant on the
   worker's issues, so it reads finished work and never executes it.
@@ -1173,10 +1071,10 @@ curl -s http://127.0.0.1:3100/api/health
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `gaming` | `enable`, `steam.enable`, `steam.remotePlay`, `steam.localNetworkGameTransfers`, `steam.gamescopeSession`, `gamemode`, `mangohud`, `protonup`, `extraPackages` | desktop gaming stack | <https://mynixos.com/search?q=programs.steam.enable> |
-| `sunshine` | `enable`, `capture`, `encoder`, `csrfAllowedOrigins`, `openFirewall`, `keepDisplayOn`, `settings` | Sunshine game-stream host for Moonlight (wraps `services.sunshine`). `capture` defaults to `kms`, which reads the DRM scanout framebuffer with no compositor consent dialog and can grab the lock screen — the right backend for a headless seat (a dummy plug); on an NVIDIA host the package is rebuilt with `cudaSupport` so `encoder` (default `nvenc`) is hardware-encode rather than software x264, which `keepDisplayOn` (default on when `capture = "kms"`) protects by stopping Plasma's power management from dropping the CRTC a KMS capture needs. `csrfAllowedOrigins` whitelists the `https://host:47990` web-UI origin so the panel is reachable beyond localhost; `settings` merges extra `sunshine.conf` keys (e.g. `back_button_timeout`) — the config is declarative, so changes made in the web UI do not persist. The user unit carries `ConditionUser` for the host's primary user: upstream wants it by `default.target`, so any other lingering user manager would otherwise start its own instance at boot and take the ports. Pairs with `gaming`'s `steam.gamescopeSession` on a Big Picture stream target | <https://github.com/LizardByte/Sunshine> |
-| `gameserver` | `enable`, `ludusavi.enable`, `ludusavi.schedule`, `ludusavi.path`, `ludusavi.games`, `ludusavi.roots`, `ludusavi.customGames` | backup-aware game server plumbing | <https://mynixos.com/search?q=systemd.timers> |
-| `gameserver.astroneer` | `enable`, `serverName`, `gamePort`, `maxPlayers`, `autoSaveInterval`, `openFirewall`, `publicIpFile`, `serverPasswordFile` | AstroTuxLauncher-based Astroneer server | <https://github.com/CreeperHost/AstroTuxLauncher> |
+| `gaming` | `enable` | desktop gaming stack: Steam (Remote Play and local-transfer ports open, gamescope session), GameMode, MangoHud, ProtonUp and Ludusavi | <https://mynixos.com/search?q=programs.steam.enable> |
+| `sunshine` | `enable`, `encoder`, `csrfAllowedOrigins`, `keepDisplayOn`, `settings` | Sunshine game-stream host for Moonlight (wraps `services.sunshine`). Capture is KMS, which reads the DRM scanout framebuffer with no compositor consent dialog and can grab the lock screen — the right backend for a headless seat (a dummy plug); on an NVIDIA host the package is rebuilt with `cudaSupport` so `encoder` (default `nvenc`) is hardware-encode rather than software x264, which `keepDisplayOn` (default on) protects by stopping Plasma's power management from dropping the CRTC a KMS capture needs. `csrfAllowedOrigins` whitelists the `https://host:47990` web-UI origin so the panel is reachable beyond localhost; `settings` merges extra `sunshine.conf` keys (e.g. `back_button_timeout`) — the config is declarative, so changes made in the web UI do not persist. The user unit carries `ConditionUser` for the host's primary user: upstream wants it by `default.target`, so any other lingering user manager would otherwise start its own instance at boot and take the ports. Pairs with `gaming`'s `steam.gamescopeSession` on a Big Picture stream target | <https://github.com/LizardByte/Sunshine> |
+| `gameserver` | `enable`, `ludusavi.enable`, `ludusavi.games`, `ludusavi.roots`, `ludusavi.customGames` | backup-aware game server plumbing | <https://mynixos.com/search?q=systemd.timers> |
+| `gameserver.astroneer` | `enable`, `serverName`, `gamePort`, `openFirewall`, `publicIpFile`, `serverPasswordFile` | AstroTuxLauncher-based Astroneer server | <https://github.com/CreeperHost/AstroTuxLauncher> |
 | `gameserver.playit` | `enable`, `package`, `secretPath` | Playit tunnel helper module; note that `vm-gameserver-nix` currently uses `services.playit` directly in the host config | <https://mynixos.com/search?q=playit> |
 
 ## Practical examples
@@ -1187,22 +1085,11 @@ curl -s http://127.0.0.1:3100/api/health
 {
   cyberfighter = {
     # profile and identity default from the host's hosts/default.nix entry
-    nix.trustedUsers = [ "root" "myuser" ];
-
     features = {
-      desktop = {
-        environment = "plasma6";
-        firefox = true;
-      };
-
+      desktop.environment = "plasma6";
       graphics.enable = true;
       docker.enable = true;
       tailscale.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
     };
   };
 }
@@ -1216,16 +1103,16 @@ curl -s http://127.0.0.1:3100/api/health
     # profile and identity default from the host's hosts/default.nix entry
 
     features = {
-      ssh = {
-        enable = true;
-        passwordAuth = false;
-        permitRootLogin = "no";
-      };
-
+      ssh.enable = true;
       docker.enable = true;
       tailscale.enable = true;
-      sops.enable = true;
     };
+  };
+
+  # Key-only authentication.
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "no";
   };
 }
 ```
@@ -1242,7 +1129,6 @@ curl -s http://127.0.0.1:3100/api/health
       enable = true;
       serverName = "my-astroneer-server";
       gamePort = 10806;
-      maxPlayers = 8;
       openFirewall = true;
       secrets = {
         publicIp = "playit-tunnel-ip";

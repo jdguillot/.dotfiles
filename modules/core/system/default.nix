@@ -8,7 +8,7 @@
 
 let
   cfg = config.cyberfighter.system;
-  inherit (config.cyberfighter) profile;
+  locale = "en_US.UTF-8";
 in
 {
   # hostname/username/stateVersion default from the host's entry in
@@ -22,29 +22,11 @@ in
       description = "Primary username for the system";
     };
 
-    userDescription = lib.mkOption {
-      type = lib.types.str;
-      default = cfg.username;
-      description = "Full name of the primary user";
-    };
-
     hostname = lib.mkOption {
       type = lib.types.str;
       default = hostMeta.system.hostname;
       defaultText = lib.literalExpression "hostMeta.system.hostname";
       description = "System hostname";
-    };
-
-    timeZone = lib.mkOption {
-      type = lib.types.str;
-      default = "America/Los_Angeles";
-      description = "System timezone";
-    };
-
-    locale = lib.mkOption {
-      type = lib.types.str;
-      default = "en_US.UTF-8";
-      description = "System locale";
     };
 
     stateVersion = lib.mkOption {
@@ -95,12 +77,6 @@ in
         '';
       };
 
-      efiCanTouchVariables = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Allow bootloader to modify EFI variables";
-      };
-
       configurationLimit = lib.mkOption {
         type = lib.types.ints.positive;
         default = 10;
@@ -117,44 +93,35 @@ in
         description = "LUKS device UUID for encrypted root";
       };
     };
-
-    wslOptions = {
-      windowsUsername = lib.mkOption {
-        type = lib.types.str;
-        default = "cyberfighter";
-        description = "Username for the Windows user that will be utilizing WSL";
-      };
-    };
-
   };
 
   config = {
     networking.hostName = cfg.hostname;
-    time.timeZone = cfg.timeZone;
+    time.timeZone = lib.mkDefault "America/Los_Angeles";
     system.stateVersion = cfg.stateVersion;
 
     # journald's default cap is 10% of the filesystem, up to 4G; 500M is
     # weeks of logs on these hosts and was 1.2G on a disk at 88%.
     services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "500M";
 
-    i18n.defaultLocale = cfg.locale;
+    i18n.defaultLocale = locale;
     i18n.extraLocaleSettings = {
-      LC_ADDRESS = cfg.locale;
-      LC_IDENTIFICATION = cfg.locale;
-      LC_MEASUREMENT = cfg.locale;
-      LC_MONETARY = cfg.locale;
-      LC_NAME = cfg.locale;
-      LC_NUMERIC = cfg.locale;
-      LC_PAPER = cfg.locale;
-      LC_TELEPHONE = cfg.locale;
-      LC_TIME = cfg.locale;
+      LC_ADDRESS = locale;
+      LC_IDENTIFICATION = locale;
+      LC_MEASUREMENT = locale;
+      LC_MONETARY = locale;
+      LC_NAME = locale;
+      LC_NUMERIC = locale;
+      LC_PAPER = locale;
+      LC_TELEPHONE = locale;
+      LC_TIME = locale;
     };
 
     boot = lib.mkMerge [
       # Shared by every real bootloader; skipped for "none" so WSL never
       # tries to write EFI variables it has no access to.
       (lib.mkIf (cfg.bootloader.type != "none") {
-        loader.efi.canTouchEfiVariables = cfg.bootloader.efiCanTouchVariables;
+        loader.efi.canTouchEfiVariables = lib.mkDefault true;
       })
 
       (lib.mkIf (cfg.bootloader.type == "systemd-boot") {
@@ -209,7 +176,7 @@ in
 
     users.users.${cfg.username} = {
       isNormalUser = true;
-      description = cfg.userDescription;
+      description = lib.mkDefault cfg.username;
       useDefaultShell = true;
     };
 
@@ -220,27 +187,20 @@ in
 
     nixpkgs.config.allowUnfree = true;
 
-    assertions =
-      (lib.optionals (profile.enable != "wsl") [
-        {
-          assertion = cfg.wslOptions.windowsUsername == "cyberfighter";
-          message = "wslOptions.windowsUsername can only be set when profile.enable is 'wsl'";
-        }
-      ])
-      ++ [
-        {
-          assertion =
-            cfg.bootloader.secureBoot
-            -> (builtins.elem cfg.bootloader.type [
-              "lanzaboote"
-              "limine"
-            ]);
-          message = "cyberfighter.system.bootloader.secureBoot requires bootloader.type to be \"lanzaboote\" or \"limine\"; systemd-boot cannot sign its own boot chain.";
-        }
-        {
-          assertion = (cfg.bootloader.type == "lanzaboote") -> cfg.bootloader.secureBoot;
-          message = "cyberfighter.system.bootloader.type = \"lanzaboote\" always signs the boot chain; secureBoot cannot be disabled for it.";
-        }
-      ];
+    assertions = [
+      {
+        assertion =
+          cfg.bootloader.secureBoot
+          -> (builtins.elem cfg.bootloader.type [
+            "lanzaboote"
+            "limine"
+          ]);
+        message = "cyberfighter.system.bootloader.secureBoot requires bootloader.type to be \"lanzaboote\" or \"limine\"; systemd-boot cannot sign its own boot chain.";
+      }
+      {
+        assertion = (cfg.bootloader.type == "lanzaboote") -> cfg.bootloader.secureBoot;
+        message = "cyberfighter.system.bootloader.type = \"lanzaboote\" always signs the boot chain; secureBoot cannot be disabled for it.";
+      }
+    ];
   };
 }

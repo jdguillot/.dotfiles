@@ -18,21 +18,10 @@
 
   cyberfighter = {
     system = {
-      userDescription = "Jonathan Guillot";
       extraGroups = [ "docker" ];
 
-      bootloader = {
-        efiCanTouchVariables = true;
-        # Secure Boot stays on for the Windows dual-boot; implies secureBoot.
-        type = "lanzaboote";
-      };
-    };
-
-    # CI builds every host into this store; collect mid-build rather than
-    # run the disk out.
-    nix = {
-      minFree = "20G";
-      maxFree = "60G";
+      # Secure Boot stays on for the Windows dual-boot; implies secureBoot.
+      bootloader.type = "lanzaboote";
     };
 
     packages = {
@@ -44,22 +33,10 @@
       ];
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
-      desktop = {
-        environment = "plasma6";
-        firefox = true;
-      };
+      desktop.environment = "plasma6";
 
-      ssh = {
-        enable = true;
-        passwordAuth = true;
-        permitRootLogin = "no";
-      };
+      ssh.enable = true;
 
       graphics = {
         enable = true;
@@ -133,10 +110,6 @@
         };
       };
 
-      # Decrypts secrets/secrets.yaml with the host SSH key. Every module
-      # declaring a name-style secret below depends on this.
-      sops.enable = true;
-
       # CI for the dotfiles repo against this host's own /nix/store. Needs
       # the github-runner-pat sops secret (fine-grained, Administration RW).
       github-runner = {
@@ -186,25 +159,13 @@
           # needs tagOwners plus a Tailscale SSH rule (not autogroup:self).
           "--advertise-tags=tag:server"
         ];
-
-        # Ollama over the tailnet. Also patches the serve unit, which
-        # otherwise races a stopped backend on rebuild.
-        serve = {
-          enable = true;
-          services.ollama = {
-            endpoints."tcp:11434" = "tcp://127.0.0.1:11434";
-            advertised = true;
-          };
-        };
       };
 
       ai.ollama = {
         enable = true;
-        acceleration = "cuda";
 
-        # Own SSD subvolume: load time is paid on every cold session.
-        modelsDir = "/var/lib/models";
-
+        # Stored under /var/lib/models, an SSD subvolume of its own: load
+        # time is paid on every cold session.
         models = [
           "qwen3.6:27b"
           "qwen3.6:35b"
@@ -220,29 +181,14 @@
         # coexists with the 27B primary (see the Modelfile).
         derivedModels."team-small" = ./modelfiles/team-small.Modelfile;
 
-        # Without a second slot, every auxiliary call evicts the large
-        # primary and pays a full reload.
-        maxLoadedModels = 2;
-
         # 32K bounced opencode (exceed_context_size_error). qwen3.5+ KV
         # caches are tiny (~2.1GiB/64K on the 27B), so 256K fits in ~24.4GiB
         # -- but that budgets ONE large model at a time.
         contextLength = 262144;
 
-        # "-1" would pin ~21GB forever and starve Steam. 30m stays warm across
-        # an agent session, then hands the card back.
-        keepAlive = "30m";
-
         # Containers cannot reach 127.0.0.1 on the host. Binds 0.0.0.0 but
         # opens the port on docker0 only, never the LAN.
         exposeToContainers = true;
-
-        groupMembers = [ "cyberfighter" ];
-
-        # 2GiB left unallocated for Immich's ML container (~1.5GiB with its
-        # CUDA context). Ollama fixes a model's GPU/CPU split at load time,
-        # so without this the 27B gets offloaded whenever ML is resident.
-        environmentVariables.OLLAMA_GPU_OVERHEAD = "2147483648";
       };
 
       # Team gateway for Ollama: per-user keys and model allowlist
@@ -331,13 +277,13 @@
       ai.odysseus = {
         enable = true;
 
-        # Use searxng above rather than the bundled container. searxngInstance
-        # derives from it; the module opens 8080 on the compose bridge.
+        # Use searxng above rather than the bundled container; the module
+        # points SEARXNG_INSTANCE at it and opens 8080 on the compose bridge.
         bundledSearxng = false;
 
-        # Loopback only: all access goes through traefik over HTTPS, so the
-        # login and session cookie never cross the LAN in cleartext.
-        bind = "127.0.0.1";
+        # The UI is published on loopback only: all access goes through
+        # traefik over HTTPS, so the login and session cookie never cross the
+        # LAN in cleartext.
         allowedOrigins = [
           # LAN URL (split-horizon) and the tunnel-forwarded team URL; the
           # private team values interpolate from the odysseus-env dotenv.
@@ -346,8 +292,8 @@
         ];
         extraEnv.SECURE_COOKIES = "true";
 
-        # ODYSSEUS_TEAM_HOST / ODYSSEUS_TEAM_ORIGIN.
-        secrets.envSecret = "odysseus-env";
+        # ODYSSEUS_TEAM_HOST / ODYSSEUS_TEAM_ORIGIN come from the odysseus-env
+        # sops dotenv.
 
         # Traefik reaches the container directly over this network.
         extraNetworks = [ "web" ];
@@ -355,11 +301,7 @@
         # Rendered from the traefik.routes.odysseus declaration below.
         labels = config.cyberfighter.features.traefik.routeLabels.odysseus;
 
-        # ollamaBaseUrl derives from ai.ollama (exposeToContainers is on).
-
-        # Container drops to this id; stateDir is owned by it.
-        puid = 1000;
-        pgid = 100;
+        # OLLAMA_BASE_URL derives from ai.ollama (exposeToContainers is on).
       };
 
       # HTTPS in front of the containers; dashboard at
@@ -367,8 +309,6 @@
       # routed subdomain still needs a DNS record at 192.168.101.94.
       traefik = {
         enable = true;
-        dnsDomain = "cyberfighter.space";
-        email = "cyberfighter@gmail.com";
         # DNS-01 token (Zone:Read + DNS:Edit) and dashboard htpasswd come
         # from the default secret names, shared with thkpd-pve1.
 
@@ -422,7 +362,6 @@
         # and uses the control socket instead. Token-gated; a leaked token
         # can only trigger a poll of this already-watched repo.
         listen.enable = true;
-        openFirewall = true;
 
         # Two watches so a self-deploy never restarts the agent mid-run
         # (alphabetical order would put ryzn-server first); persisted state
@@ -463,10 +402,7 @@
           };
       };
 
-      docker = {
-        enable = true;
-        enableOnBoot = true;
-      };
+      docker.enable = true;
 
       graphics.nvidia.containerToolkit = true;
 
@@ -474,11 +410,38 @@
       # that host may reach the (unauthenticated) port.
       immich.mlServer = {
         enable = true;
-        device = "cuda";
         allowedClients = [ "192.168.101.39" ];
       };
 
     };
+  };
+
+  services.openssh.settings.PermitRootLogin = "no";
+
+  # The deptui-agent kick listener (7337); a leaked token can only trigger
+  # a poll of the already-watched repo.
+  services.deptui-agent.openFirewall = true;
+
+  # Ollama over the tailnet. The tailscale module makes the serve unit
+  # wait for the backend, which it otherwise races on rebuild.
+  services.tailscale.serve = {
+    enable = true;
+    services.ollama = {
+      endpoints."tcp:11434" = "tcp://127.0.0.1:11434";
+      advertised = true;
+    };
+  };
+
+  # 2GiB left unallocated for Immich's ML container (~1.5GiB with its
+  # CUDA context). Ollama fixes a model's GPU/CPU split at load time,
+  # so without this the 27B gets offloaded whenever ML is resident.
+  services.ollama.environmentVariables.OLLAMA_GPU_OVERHEAD = "2147483648";
+
+  # CI builds every host into this store; collect mid-build rather than
+  # run the disk out. Only dead store paths are reclaimable.
+  nix.settings = {
+    min-free = "20G";
+    max-free = "60G";
   };
 
   # Hermes runs as this user through Home Manager (home/cyberfighter). The
@@ -488,8 +451,11 @@
     owner = config.cyberfighter.system.username;
     mode = "0400";
   };
-  # The gateway is a user service: keep the manager up without a login.
-  users.users.${config.cyberfighter.system.username}.linger = true;
+  users.users.${config.cyberfighter.system.username} = {
+    description = "Jonathan Guillot";
+    # The gateway is a user service: keep the manager up without a login.
+    linger = true;
+  };
 
   virtualisation.waydroid.enable = true; # For Android gaming
 

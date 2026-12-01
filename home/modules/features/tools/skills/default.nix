@@ -64,7 +64,7 @@ let
   # bump's fix agent and needs the same clamp applied to its copies.
   clampDescription = import ../../../../../lib/clamp-skill-description.nix { inherit pkgs; };
 
-  skills = lib.mapAttrs clampDescription (localSkills // catalogSkills // cfg.extraSkills);
+  skills = lib.mapAttrs clampDescription (localSkills // catalogSkills);
 in
 {
   options.cyberfighter.features.tools.skills = {
@@ -73,12 +73,6 @@ in
       defaultText = lib.literalExpression "config.cyberfighter.traits.dev";
     };
 
-    extraSkills = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.either lib.types.path lib.types.str);
-      default = { };
-      example = lib.literalExpression "{ my-skill = ./my-skill; }";
-      description = "Extra skills (name → skill directory), merged over the local and vendored catalog.";
-    };
   };
 
   config = lib.mkIf cfg.enable {

@@ -8,10 +8,66 @@
 
 let
   cfg = config.cyberfighter.features.editor.lazyvim;
+
+  # Empty unless dev.
+  languageServers = lib.optionals cfg.dev (
+    with pkgs;
+    [
+      lua-language-server
+      typescript-language-server
+      jdt-language-server
+      yaml-language-server
+      nixd
+      rust-analyzer
+    ]
+  );
+  formatters = lib.optionals cfg.dev (
+    with pkgs;
+    [
+      stylua
+      prettier
+      nixfmt
+      statix
+    ]
+  );
+
+  # Language parsers are added with dev.
+  treesitterParsers = [
+    "bash"
+    "diff"
+    "json"
+    "lua"
+    "markdown"
+    "markdown_inline"
+    "nix"
+    "regex"
+    "toml"
+    "vim"
+    "vimdoc"
+    "yaml"
+  ]
+  ++ lib.optionals cfg.dev [
+    "c"
+    "css"
+    "dockerfile"
+    "html"
+    "java"
+    "javascript"
+    "json5"
+    "python"
+    "rust"
+    "tsx"
+    "typescript"
+    "xml"
+  ];
 in
 {
   options.cyberfighter.features.editor.lazyvim = {
-    enable = lib.mkEnableOption "LazyVim neovim configuration";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "LazyVim neovim configuration";
+    };
 
     dev = lib.mkOption {
       type = lib.types.bool;
@@ -19,93 +75,22 @@ in
       defaultText = lib.literalExpression "config.cyberfighter.traits.dev";
       description = "Full dev setup (LSPs, language extras, DAP, copilot, formatters, notes stack). When false, LazyVim is a pure editor: theme, navigation, treesitter basics.";
     };
-
-    extraPackages = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = with pkgs; [ ];
-      description = "Extra packages to install for LazyVim";
-    };
-
-    languageServers = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = lib.optionals cfg.dev (
-        with pkgs;
-        [
-          lua-language-server
-          typescript-language-server
-          jdt-language-server
-          yaml-language-server
-          nixd
-          rust-analyzer
-        ]
-      );
-      description = "Language servers to install (empty unless dev)";
-    };
-
-    formatters = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = lib.optionals cfg.dev (
-        with pkgs;
-        [
-          stylua
-          prettier
-          nixfmt
-          statix
-        ]
-      );
-      description = "Code formatters to install (empty unless dev)";
-    };
-
-    treesitterParsers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "bash"
-        "diff"
-        "json"
-        "lua"
-        "markdown"
-        "markdown_inline"
-        "nix"
-        "regex"
-        "toml"
-        "vim"
-        "vimdoc"
-        "yaml"
-      ]
-      ++ lib.optionals cfg.dev [
-        "c"
-        "css"
-        "dockerfile"
-        "html"
-        "java"
-        "javascript"
-        "json5"
-        "python"
-        "rust"
-        "tsx"
-        "typescript"
-        "xml"
-      ];
-      description = "Treesitter parsers to install (language parsers added with dev)";
-    };
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages =
-      lib.optionals cfg.dev (
-        with pkgs;
-        [
-          markdownlint-cli2
-          # Wrap marksman with ICU library path for .NET runtime
-          (pkgs.writeShellScriptBin "marksman" ''
-            export LD_LIBRARY_PATH="${pkgs.icu}/lib:$LD_LIBRARY_PATH"
-            exec ${pkgs.marksman}/bin/marksman "$@"
-          '')
-          tailwindcss-language-server
-          vscode-langservers-extracted
-        ]
-      )
-      ++ cfg.extraPackages;
+    home.packages = lib.optionals cfg.dev (
+      with pkgs;
+      [
+        markdownlint-cli2
+        # Wrap marksman with ICU library path for .NET runtime
+        (pkgs.writeShellScriptBin "marksman" ''
+          export LD_LIBRARY_PATH="${pkgs.icu}/lib:$LD_LIBRARY_PATH"
+          exec ${pkgs.marksman}/bin/marksman "$@"
+        '')
+        tailwindcss-language-server
+        vscode-langservers-extracted
+      ]
+    );
 
     programs.neovim = {
       enable = true;
@@ -129,8 +114,8 @@ in
           ripgrep
           luarocks
         ]
-        ++ cfg.languageServers
-        ++ cfg.formatters;
+        ++ languageServers
+        ++ formatters;
 
       plugins = with pkgs.vimPlugins; [
         lazy-nvim
@@ -312,7 +297,7 @@ in
           name = "treesitter-parsers";
           paths =
             (pkgs.vimPlugins.nvim-treesitter.withPlugins (
-              plugins: builtins.map (parser: plugins.${parser}) cfg.treesitterParsers
+              plugins: builtins.map (parser: plugins.${parser}) treesitterParsers
             )).dependencies;
         };
         # Add norg parsers from tree-sitter-grammars

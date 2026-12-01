@@ -30,7 +30,6 @@ in
     system = {
       bootloader = {
         type = "systemd-boot";
-        efiCanTouchVariables = true;
         # 127M ESP; a kernel+initrd pair is ~60M, so only the incoming
         # generation plus one fits while a switch writes the new files.
         configurationLimit = 1;
@@ -39,11 +38,6 @@ in
       extraGroups = [ "docker" ];
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
 
       proxmox = {
@@ -51,12 +45,7 @@ in
         ipAddress = "192.168.101.39";
       };
 
-      ssh = {
-        enable = true;
-        passwordAuth = false; # Key-only authentication
-        permitRootLogin = "yes";
-        additionalRootKeys = proxmoxKeys;
-      };
+      ssh.enable = true;
 
       docker.enable = true;
       tailscale = {
@@ -77,8 +66,6 @@ in
       # `web` network and resolver, so existing labels keep resolving).
       traefik = {
         enable = true;
-        dnsDomain = "cyberfighter.space";
-        email = "cyberfighter@gmail.com";
         # DNS-01 token and dashboard htpasswd come from the default secret
         # names, shared with ryzn-server.
 
@@ -181,7 +168,6 @@ in
         mediaDir = "/mnt/frigate";
         # The Iris Xe; renderD numbers can swap with the Quadro present.
         renderDevice = "/dev/dri/by-path/pci-0000:00:02.0-render";
-        memory = "6g";
         publicHost = "frigate.cyberfighter.space";
         network = {
           parent = "vmbr0.30";
@@ -199,11 +185,7 @@ in
         downloadsDir = "/mnt/media/downloads";
       };
 
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-        deployUserAgeKey = true;
-      };
+      sops.deployUserAgeKey = true;
     };
   };
 
@@ -418,7 +400,12 @@ in
       '';
     };
 
+  # After the fleet's own root key, which the ssh module lists.
+  users.users.root.openssh.authorizedKeys.keys = lib.mkAfter proxmoxKeys;
+
   services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "yes";
     AcceptEnv = lib.mkForce [
       "LANG"
       "LC_*"

@@ -10,7 +10,8 @@ let
   defaultSettings = {
     theme = "catppuccin-frappe.conf";
     fullscreen = "true";
-    command = if cfg.launchTmux then "tmux new-session -A -s new-session" else null;
+    # Attach-or-create, so every window joins one session.
+    command = "tmux new-session -A -s new-session";
     confirm-close-surface = "false";
     background-opacity = 0.9;
   };
@@ -18,12 +19,6 @@ in
 {
   options.cyberfighter.features.terminal.ghostty = {
     enable = lib.mkEnableOption "Ghostty terminal emulator";
-
-    launchTmux = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Launch tmux on startup (attach-or-create, so every window joins one session).";
-    };
 
     settings = lib.mkOption {
       type = lib.types.attrs;

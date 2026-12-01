@@ -14,24 +14,12 @@
 
   cyberfighter = {
     system = {
-      userDescription = "Jonathan Guillot";
 
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
     };
 
-    nix.trustedUsers = [
-      "root"
-      "cyberfighter"
-    ];
-
     features = {
-      desktop = {
-        environment = "plasma6";
-        firefox = true;
-      };
+      desktop.environment = "plasma6";
 
       graphics = {
         enable = true;

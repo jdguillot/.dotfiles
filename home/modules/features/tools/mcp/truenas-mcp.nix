@@ -11,17 +11,18 @@ let
     pkgs.buildGoModule
     # WORKAROUND(truenas-mcp-go-version)
     # go.mod and the test suite require 1.27.4 (stdlib fix GO-2026-6859).
-    .override {
-      go = pkgs.go.overrideAttrs {
-        version = "1.27.4";
-        src = pkgs.fetchurl {
-          url = "https://go.dev/dl/go1.27.4.src.tar.gz";
-          hash = "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=";
+    .override
+      {
+        go = pkgs.go.overrideAttrs {
+          version = "1.27.4";
+          src = pkgs.fetchurl {
+            url = "https://go.dev/dl/go1.27.4.src.tar.gz";
+            hash = "sha256-c8+4VxrsDAEXdofbhxY9Rqog6XeWcncokaoXZU2aYJk=";
+          };
         };
-      };
-    }
-    # END WORKAROUND(truenas-mcp-go-version)
-    ;
+      }
+  # END WORKAROUND(truenas-mcp-go-version)
+  ;
 in
 buildGoModule (finalAttrs: {
   pname = "truenas-mcp";

@@ -76,29 +76,29 @@ System modules live in `modules/`.
 - `cyberfighter.traits.*` - per-host purpose flags (currently `dev`),
   defaulted from `traits` in `hosts/default.nix` on both the system and
   home side
-- `cyberfighter.system.*` - hostname, username, locale, timezone,
-  bootloader, and platform metadata
-- `cyberfighter.nix.*` - trusted users, substituters, GC, optimization,
+- `cyberfighter.system.*` - hostname, username, bootloader, and
+  platform metadata
+- `cyberfighter.nix.*` - trusted users, substituters, GC, remote builders,
   and extra `nix.conf` settings
 - `cyberfighter.packages.*` - shared package bundles and extra packages
-- `cyberfighter.filesystems.*` - TrueNAS/CIFS mounts and extra file systems
+- `cyberfighter.filesystems.*` - TrueNAS/CIFS mounts
 
 ### Feature namespaces
 
 Feature modules live under `cyberfighter.features.*` and currently cover:
 
 - Desktop and hardware: `desktop`, `graphics`, `sound`, `fonts`,
-  `bluetooth`, `printing`, `gaze`
+  `bluetooth`, `gaze`
 - Connectivity and access: `networking`, `ssh`, `tailscale`, `vpn`,
   `kdeconnect`
-- Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`, `wine`,
+- Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`,
   `helixnotes`
 - Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
-  `immich`, `frigate`, `pinchflat`, `github-runner`, `security`, `sops`,
-  `proxmox`, `autoReboot`
+  `immich`, `frigate`, `pinchflat`, `github-runner`, `sops`,
+  `proxmox`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
-- AI agents: `ai.hermes`, `ai.paperclip`
+- AI agents: `ai.paperclip`
 
 Common host shape:
 
@@ -107,7 +107,6 @@ Common host shape:
   cyberfighter = {
     # profile and system identity (hostname, username, stateVersion)
     # default from the host's entry in hosts/default.nix
-    nix.trustedUsers = [ "root" "myuser" ];
     # Dev packages/tooling come from `traits = [ "dev" ]` on the host's
     # entry in hosts/default.nix, not from per-host enables.
 
@@ -116,7 +115,6 @@ Common host shape:
       graphics.enable = true;
       docker.enable = true;
       tailscale.enable = true;
-      sops.enable = true;
     };
   };
 }
@@ -143,9 +141,9 @@ Home modules live in `home/modules/` and mirror the same `cyberfighter.*` style.
 - `cyberfighter.features.git`, `shell`, `terminal`, `editor`,
   `desktop`, `ssh`, `sops`, `tools`, `noctalia`, `dank`, `niri`,
   `kdeconnect`, `hermes`
-- Shell toggles: `bash`, `fish`, `zsh`, `starship`
+- Shell toggles: `fish`, `zsh`, `starship`
 - Terminal submodules: `terminal.alacritty`, `terminal.ghostty`
-- Editor submodules: `editor.lazyvim`, `editor.zed`, `editor.micro`
+- Editor submodules: `editor.lazyvim`, `editor.zed`
 - Tool submodules: `tmux`, `zellij`, `yazi`, `btop`, `lazygit`,
   `jujutsu`, `carapace`, `direnv`, `cargoSweep`, `rofi`, `sesh`, `fastfetch`,
   `opencode`, `crush`, `tmuxai`, `mc`, `mcp`, `skills`, `lsp`,
@@ -159,17 +157,18 @@ Common home shape:
     # profile and system identity default from hosts/default.nix
 
     features = {
+      # ssh, zsh, starship, neovim/LazyVim, tmux, btop, lazygit, yazi and
+      # carapace are on by default.
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [ "simple-vm" "thkpd-pve1" ];
       };
 
-      shell.zsh.enable = true;
-      editor.lazyvim.enable = true;
-      terminal.ghostty.enable = true;
-      tools.tmux.enable = true;
-      tools.copilotMcp.enable = true;
+      terminal = {
+        enable = true;
+        ghostty.enable = true;
+      };
+      tools.zellij.enable = true;
     };
   };
 }
