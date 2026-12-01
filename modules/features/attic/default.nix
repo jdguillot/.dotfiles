@@ -1,7 +1,8 @@
 # Attic -- self-hosted Nix binary cache server (atticd); chunks go to a
-# local dir (NFS mount). The sops env file holds
+# local dir (NFS mount) or an S3 endpoint. The sops env file holds
 # ATTIC_SERVER_TOKEN_RS256_SECRET_BASE64 (openssl genrsa -traditional 4096
-# | base64 -w0), kept out of the world-readable store.
+# | base64 -w0) plus, for s3, AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY --
+# env credentials keep the key pair out of the world-readable store.
 {
   config,
   lib,
@@ -18,7 +19,7 @@ let
 in
 {
   options.cyberfighter.features.attic = {
-    enable = lib.mkEnableOption "Attic Nix binary cache server";
+    enable = lib.mkEnableOption "Attic Nix binary cache server (S3-backed)";
 
     port = lib.mkOption {
       type = lib.types.port;
@@ -44,17 +45,50 @@ in
       '';
     };
 
+    storage = lib.mkOption {
+      type = lib.types.enum [
+        "local"
+        "s3"
+      ];
+      default = "local";
+      description = ''
+        Where chunks live: `local` writes to `localPath` (point it at an NFS
+        mount to keep the data on the NAS), `s3` uses the `s3.*` endpoint.
+        Existing chunks do not migrate on a switch; drain or re-push.
+      '';
+    };
+
     localPath = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/atticd/storage";
       example = "/mnt/attic-storage";
       description = ''
-        Chunk directory (point it at an NFS mount to keep the data on the
-        NAS). A non-default path is
+        Chunk directory for the `local` backend. A non-default path is
         whitelisted in the unit's ReadWritePaths by the upstream module and
         ordered after its mount here. atticd runs as uid/gid 568 (TrueNAS's
         `apps` user) so ownership stays stable across an NFS boundary.
       '';
+    };
+
+    s3 = {
+      endpoint = lib.mkOption {
+        type = lib.types.str;
+        example = "http://truenas.example.com:9000";
+        description = "S3 API endpoint holding the object storage (MinIO on TrueNAS).";
+      };
+
+      bucket = lib.mkOption {
+        type = lib.types.str;
+        default = "nix-cache";
+        description = "Bucket attic stores chunks and metadata blobs in; create it in MinIO first.";
+      };
+
+      region = lib.mkOption {
+        type = lib.types.str;
+        # MinIO accepts any region but the S3 SDK requires one.
+        default = "us-east-1";
+        description = "Region name passed to the S3 SDK; arbitrary for MinIO.";
+      };
     };
 
     retentionPeriod = lib.mkOption {
@@ -111,15 +145,22 @@ in
       environmentFile = effectiveEnvFile;
 
       # Database (sqlite in /var/lib/atticd) keeps the nixpkgs default; the
-      # metadata always lives locally, only the chunks follow `localPath`.
+      # metadata always lives locally, only the chunks follow `storage`.
       settings = {
         listen = "[::]:${toString cfg.port}";
         api-endpoint = cfg.apiEndpoint;
 
-        storage = {
-          type = "local";
-          path = cfg.localPath;
-        };
+        storage =
+          if cfg.storage == "local" then
+            {
+              type = "local";
+              path = cfg.localPath;
+            }
+          else
+            {
+              type = "s3";
+              inherit (cfg.s3) region bucket endpoint;
+            };
 
         # Coarser than attic's 64KiB default: each chunk is a db transaction
         # plus a storage write, and ~5MiB/s ingest on thkpd was chunk-bound.
@@ -143,16 +184,20 @@ in
     # sec=sys NFS sends the numeric uid, so pin atticd to 568/568 (TrueNAS
     # `apps`) instead of the unit's per-boot DynamicUser; systemd uses the
     # static user when it exists. Own the dataset apps:apps on the NAS.
-    users.users.atticd = {
+    users.users.atticd = lib.mkIf (cfg.storage == "local") {
       isSystemUser = true;
       uid = 568;
       group = "atticd";
     };
-    users.groups.atticd.gid = 568;
+    users.groups.atticd = lib.mkIf (cfg.storage == "local") {
+      gid = 568;
+    };
 
     # Don't let atticd start before (or outlive) the NFS mount; with the
     # state-directory default this resolves to /var/lib and is inert.
-    systemd.services.atticd.unitConfig.RequiresMountsFor = [ cfg.localPath ];
+    systemd.services.atticd.unitConfig.RequiresMountsFor = lib.mkIf (cfg.storage == "local") [
+      cfg.localPath
+    ];
 
     networking.firewall.allowedTCPPorts = [ cfg.port ];
 

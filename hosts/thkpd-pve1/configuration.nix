@@ -108,6 +108,7 @@ in
         apiEndpoint = "https://attic.cyberfighter.space/";
         # 8085 is published by a hand-run docker container on this host.
         port = 8095;
+        storage = "local";
         localPath = "/mnt/attic-storage";
         # LRU per cache; anything still being pulled stays.
         retentionPeriod = "6 months";
