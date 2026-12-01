@@ -155,7 +155,7 @@ without per-user lines.
 | `jujutsu` | `enable`, `useSecretsForIdentity` | identity comes from the SOPS personal-info secrets when `useSecretsForIdentity` is set |
 | `carapace` | `enable` (default on) | shell completion helpers, zsh integration only |
 | `direnv` | `enable` | direnv integration |
-| `cargoSweep` | `enable`, `paths`, `days`, `frequency` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
+| `cargoSweep` | `enable` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
 | `rofi` | `enable` | app launcher |
 | `sesh` | `enable` | session helper |
 | `fastfetch` | `enable` | system info output |
