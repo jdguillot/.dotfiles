@@ -114,7 +114,7 @@ Notes:
 | Submodule | Main options | Notes |
 | --- | --- | --- |
 | `terminal.alacritty` | `enable` | shared Alacritty settings (theme, font, tmux launch) |
-| `terminal.ghostty` | `enable`, `launchTmux`, `settings` | shared Ghostty defaults; `settings` merges over them with the full upstream surface, no renamed options |
+| `terminal.ghostty` | `enable`, `settings` | shared Ghostty defaults (theme, tmux launch); `settings` merges over them with the full upstream surface, no renamed options |
 
 ## Editor submodules
 
