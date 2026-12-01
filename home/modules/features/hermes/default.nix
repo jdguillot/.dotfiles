@@ -35,12 +35,6 @@ in
         age key is deliberately not a recipient of secrets/secrets.yaml.
       '';
     };
-
-    extraPackages = lib.mkOption {
-      type = lib.types.listOf lib.types.package;
-      default = [ ];
-      description = "Tools on the gateway's PATH and the user's.";
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -51,7 +45,7 @@ in
       gateway.enable = true;
       inherit (cfg) configFile environmentFiles;
       # mcp-nixos backs the `nixos` MCP server most configs here name.
-      extraPackages = [ pkgs.mcp-nixos ] ++ cfg.extraPackages;
+      extraPackages = [ pkgs.mcp-nixos ];
     };
   };
 }
