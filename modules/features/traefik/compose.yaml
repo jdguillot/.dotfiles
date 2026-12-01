@@ -23,7 +23,7 @@ services:
       - "443:443"
 
     environment:
-      CF_API_EMAIL: "@EMAIL@"
+      # Token auth needs no account email (lego's cloudflare provider).
       # lego reads either name depending on token scope; both point at the
       # file the unit's ExecStartPre stages from SOPS.
       CF_DNS_API_TOKEN_FILE: /run/traefik/cf-token
@@ -36,9 +36,11 @@ services:
     volumes:
       # Read-only: this is the label provider's whole attack surface.
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      # Store symlinks, resolved by docker at container-create time; the
+      # A sops template (it carries the ACME email), staged like the secrets
+      # below.
+      - /run/traefik/traefik.toml:/etc/traefik/traefik.toml:ro
+      # A store symlink, resolved by docker at container-create time; the
       # unit's restartTriggers recreate the container on a repoint.
-      - /etc/traefik/traefik.toml:/etc/traefik/traefik.toml:ro
       - /etc/traefik/dynamic:/etc/traefik/dynamic:ro
       - /var/lib/traefik/acme.json:/acme.json
       # From /run/traefik, NOT /run/secrets: sops re-renders bump the

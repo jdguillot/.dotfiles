@@ -20,6 +20,11 @@ let
   runtimeDir = "/run/traefik";
   tokenPath = "${runtimeDir}/cf-token";
   usersPath = "${runtimeDir}/basic-auth-users";
+  tomlPath = "${runtimeDir}/traefik.toml";
+
+  # ACME account email: personal info, so it comes from secrets_common.yaml
+  # at activation and never reaches the repo or the store.
+  acmeEmailSecret = "personal-info/acme-email";
   dataDir = "/var/lib/traefik";
   dynamicDir = "/etc/traefik/dynamic";
 
@@ -32,12 +37,12 @@ let
 
   # One store path per file, listing exactly the placeholders it contains.
   composeYaml = pkgs.replaceVars ./compose.yaml {
-    EMAIL = cfg.email;
     NETWORK = cfg.network;
     DASHBOARD_HOST = dashboardHost;
   };
+  # A sops template: the placeholder is filled in when secrets are installed.
   traefikToml = pkgs.replaceVars ./traefik.toml {
-    EMAIL = cfg.email;
+    EMAIL = config.sops.placeholder.${acmeEmailSecret};
     NETWORK = cfg.network;
     DNS_RESOLVERS = dnsResolversToml;
   };
@@ -228,9 +233,10 @@ let
     # unless-stopped` lets it win /run/traefik (tmpfs, empty at boot) before
     # this runs. `install` would then copy *into* that directory and exit 0,
     # leaving the container unstartable until the path is cleared by hand.
-    ${pkgs.coreutils}/bin/rm -rf ${tokenPath} ${usersPath}
+    ${pkgs.coreutils}/bin/rm -rf ${tokenPath} ${usersPath} ${tomlPath}
     ${pkgs.coreutils}/bin/install -m 0400 ${effectiveTokenFile} ${tokenPath}
     ${pkgs.coreutils}/bin/install -m 0400 ${effectiveUsersFile} ${usersPath}
+    ${pkgs.coreutils}/bin/install -m 0400 ${config.sops.templates."traefik.toml".path} ${tomlPath}
   '';
 
 in
@@ -245,16 +251,6 @@ in
         The DNS zone the proxy routes under. The dashboard hostname is
         derived as `<networking.hostName>-traefik.<dnsDomain>` and rendered
         into compose.yaml.
-      '';
-    };
-
-    email = lib.mkOption {
-      type = lib.types.str;
-      example = "admin@example.com";
-      description = ''
-        The email recorded on the Let's Encrypt ACME account and passed to
-        Cloudflare as `CF_API_EMAIL`. Rendered into both compose.yaml and
-        traefik.toml.
       '';
     };
 
@@ -421,27 +417,35 @@ in
         message = "cyberfighter.features.traefik.routes hosts must be DNS names (or compose \${VAR} references)";
       }
       {
-        assertion =
-          (!usesSopsToken && !usesSopsUsers) || (config.cyberfighter.features.sops.enable or false);
-        message = "cyberfighter.features.traefik: the default name-style secrets need cyberfighter.features.sops.enable = true; set tokenFile/basicAuthUsersFile to bypass sops.";
+        assertion = config.cyberfighter.features.sops.enable or false;
+        message = "cyberfighter.features.traefik needs cyberfighter.features.sops.enable = true: traefik.toml is a sops template (the ACME email), and so are the default name-style secrets.";
       }
     ];
 
     # The unit stages both at start (its restartTriggers only cover config
     # files), so a secrets-only deploy needs this restart to take effect.
-    sops.secrets =
-      lib.optionalAttrs usesSopsToken {
-        ${cfg.secrets.cloudflareToken} = {
-          mode = "0400";
-          restartUnits = [ "traefik.service" ];
-        };
-      }
-      // lib.optionalAttrs usesSopsUsers {
-        ${cfg.secrets.basicAuthUsers} = {
-          mode = "0400";
-          restartUnits = [ "traefik.service" ];
-        };
+    sops.secrets = {
+      ${acmeEmailSecret}.sopsFile = ../../../secrets/secrets_common.yaml;
+    }
+    // lib.optionalAttrs usesSopsToken {
+      ${cfg.secrets.cloudflareToken} = {
+        mode = "0400";
+        restartUnits = [ "traefik.service" ];
       };
+    }
+    // lib.optionalAttrs usesSopsUsers {
+      ${cfg.secrets.basicAuthUsers} = {
+        mode = "0400";
+        restartUnits = [ "traefik.service" ];
+      };
+    };
+
+    # Staged into /run/traefik by the unit, like the secrets above.
+    sops.templates."traefik.toml" = {
+      file = traefikToml;
+      mode = "0400";
+      restartUnits = [ "traefik.service" ];
+    };
 
     # Appends, so a host may declare further networks of its own.
     cyberfighter.features.docker.networks = [ cfg.network ];
@@ -458,7 +462,6 @@ in
     # deliberately one directory symlink -- see dynamicTree above.
     environment.etc = {
       "traefik/compose.yaml".source = composeYaml;
-      "traefik/traefik.toml".source = traefikToml;
       "traefik/dynamic".source = dynamicTree;
     };
 

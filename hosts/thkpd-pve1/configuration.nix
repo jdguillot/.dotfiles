@@ -66,7 +66,6 @@ in
       # `web` network and resolver, so existing labels keep resolving).
       traefik = {
         enable = true;
-        email = "cyberfighter@gmail.com";
         # DNS-01 token and dashboard htpasswd come from the default secret
         # names, shared with ryzn-server.
 
