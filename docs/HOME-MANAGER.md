@@ -223,16 +223,9 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
         hosts = [ "simple-vm" ];
       };
 
-      shell = {
-        fish.enable = true;
-        zsh.enable = true;
-        starship.enable = true;
-      };
-
-      editor = {
-        neovim.enable = true;
-        lazyvim.enable = true;
-      };
+      # ssh, zsh, starship, neovim/LazyVim, tmux, btop, lazygit, yazi and
+      # carapace are on by default.
+      shell.fish.enable = true;
 
       terminal = {
         enable = true;
@@ -242,15 +235,9 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
       desktop = {
         enable = true;
         firefox.enable = true;
-        bitwarden.enable = true;
       };
 
-      tools = {
-        tmux.enable = true;
-        lazygit.enable = true;
-        yazi.enable = true;
-        copilotMcp.enable = true;
-      };
+      tools.zellij.enable = true;
     };
   };
 }
@@ -268,8 +255,6 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
         onepass = true;
       };
 
-      shell.zsh.enable = true;
-      editor.lazyvim.enable = true;
       tools.direnv.enable = true;
     };
   };

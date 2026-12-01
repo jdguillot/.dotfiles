@@ -141,7 +141,7 @@ Home modules live in `home/modules/` and mirror the same `cyberfighter.*` style.
 - `cyberfighter.features.git`, `shell`, `terminal`, `editor`,
   `desktop`, `ssh`, `sops`, `tools`, `noctalia`, `dank`, `niri`,
   `kdeconnect`, `hermes`
-- Shell toggles: `bash`, `fish`, `zsh`, `starship`
+- Shell toggles: `fish`, `zsh`, `starship`
 - Terminal submodules: `terminal.alacritty`, `terminal.ghostty`
 - Editor submodules: `editor.lazyvim`, `editor.zed`
 - Tool submodules: `tmux`, `zellij`, `yazi`, `btop`, `lazygit`,
@@ -157,17 +157,18 @@ Common home shape:
     # profile and system identity default from hosts/default.nix
 
     features = {
+      # ssh, zsh, starship, neovim/LazyVim, tmux, btop, lazygit, yazi and
+      # carapace are on by default.
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [ "simple-vm" "thkpd-pve1" ];
       };
 
-      shell.zsh.enable = true;
-      editor.lazyvim.enable = true;
-      terminal.ghostty.enable = true;
-      tools.tmux.enable = true;
-      tools.copilotMcp.enable = true;
+      terminal = {
+        enable = true;
+        ghostty.enable = true;
+      };
+      tools.zellij.enable = true;
     };
   };
 }
