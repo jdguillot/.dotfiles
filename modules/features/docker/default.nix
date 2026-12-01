@@ -12,14 +12,6 @@ in
   options.cyberfighter.features.docker = {
     enable = lib.mkEnableOption "Docker container support";
 
-    rootless = lib.mkEnableOption "Docker rootless mode";
-
-    enableOnBoot = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Start Docker daemon on boot";
-    };
-
     networks = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
@@ -41,60 +33,45 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable (
-    lib.mkMerge [
+  config = lib.mkIf cfg.enable {
+    assertions = [
       {
-        assertions = [
-          {
-            # Kernel interface name limit; a longer name is silently invalid.
-            assertion = lib.all (
-              b: lib.stringLength b <= 15 && builtins.match "[A-Za-z0-9-]+" b != null
-            ) cfg.containerBridges;
-            message = "cyberfighter.features.docker.containerBridges entries must be interface names of at most 15 characters.";
-          }
-        ];
-
-        # Where plain `docker run` containers land.
-        cyberfighter.features.docker.containerBridges = [ "docker0" ];
-
-        virtualisation.docker = {
-          enable = true;
-          enableOnBoot = cfg.enableOnBoot;
-        };
-
-        environment.systemPackages = with pkgs; [
-          dive # look into docker image layers
-          docker-compose # start group of containers for dev
-          lazydocker
-        ];
-
-        systemd.services = lib.mkIf (cfg.networks != [ ]) (
-          lib.listToAttrs (
-            map (network: {
-              name = "docker-network-${network}";
-              value = {
-                description = "Create docker network ${network}";
-                after = [ "docker.service" ];
-                requires = [ "docker.service" ];
-                wantedBy = [ "multi-user.target" ];
-                serviceConfig = {
-                  Type = "oneshot";
-                  RemainAfterExit = true;
-                  ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.docker}/bin/docker network inspect ${network} >/dev/null 2>&1 || ${pkgs.docker}/bin/docker network create ${network}'";
-                };
-              };
-            }) cfg.networks
-          )
-        );
-
+        # Kernel interface name limit; a longer name is silently invalid.
+        assertion = lib.all (
+          b: lib.stringLength b <= 15 && builtins.match "[A-Za-z0-9-]+" b != null
+        ) cfg.containerBridges;
+        message = "cyberfighter.features.docker.containerBridges entries must be interface names of at most 15 characters.";
       }
+    ];
 
-      (lib.mkIf cfg.rootless {
-        virtualisation.docker.rootless = {
-          enable = true;
-          setSocketVariable = true;
-        };
-      })
-    ]
-  );
+    # Where plain `docker run` containers land.
+    cyberfighter.features.docker.containerBridges = [ "docker0" ];
+
+    virtualisation.docker.enable = true;
+
+    environment.systemPackages = with pkgs; [
+      dive # look into docker image layers
+      docker-compose # start group of containers for dev
+      lazydocker
+    ];
+
+    systemd.services = lib.mkIf (cfg.networks != [ ]) (
+      lib.listToAttrs (
+        map (network: {
+          name = "docker-network-${network}";
+          value = {
+            description = "Create docker network ${network}";
+            after = [ "docker.service" ];
+            requires = [ "docker.service" ];
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.docker}/bin/docker network inspect ${network} >/dev/null 2>&1 || ${pkgs.docker}/bin/docker network create ${network}'";
+            };
+          };
+        }) cfg.networks
+      )
+    );
+  };
 }

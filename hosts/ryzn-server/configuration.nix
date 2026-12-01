@@ -439,10 +439,7 @@
           };
       };
 
-      docker = {
-        enable = true;
-        enableOnBoot = true;
-      };
+      docker.enable = true;
 
       graphics.nvidia.containerToolkit = true;
 
