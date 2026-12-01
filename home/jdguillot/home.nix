@@ -38,10 +38,6 @@
         fish.enable = true;
       };
 
-      editor = {
-        neovim.enable = true;
-      };
-
       desktop = {
         firefox = {
           enable = true;

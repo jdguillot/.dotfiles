@@ -80,7 +80,7 @@ Notes:
 | `git` | `enable`, `extraSettings` | configures Git, Delta, and repo-specific include patterns; personal commits are SSH-signed with the 1Password item titled after the host (any vault), which it also adds to the 1Password SSH agent's `agent.toml` alongside the Private vault |
 | `shell` | `enable`, `bash.enable`, `fish.enable`, `fish.plugins`, `extraSessionVariables`, `extraAliases` | shared shell entry point |
 | `terminal` | `enable` | shared terminal entry point |
-| `editor` | `enable`, `vim.enable`, `vim.plugins`, `neovim.enable`, `vscode.enable`, `vscode.extensions` | shared editor entry point |
+| `editor` | `enable`, `vim.enable`, `neovim.enable` (default on) | shared editor entry point |
 | `desktop` | `enable`, `firefox.enable`, `firefox.package`, `bitwarden.enable`, `extraPackages` | desktop applications for user environments |
 | `ssh` | `enable` (default on), `onepass`, `hosts` | SSH client config plus optional encrypted host snippets |
 | `sops` | `enable` | enables the Home Manager `sops-nix` wrapper |
@@ -123,7 +123,7 @@ Notes:
 | `editor.lazyvim` | `enable` (default on), `dev` | packaged LazyVim stack; `dev` (default: the host's dev trait) gates LSPs, language extras, DAP, copilot, formatters, and the notes stack — off it, LazyVim is a pure editor |
 | `editor.zed` | `enable` | Zed editor module |
 
-The base `editor` module also supports simple `vim`, `neovim`, and `vscode` toggles directly under `cyberfighter.features.editor.*`.
+The base `editor` module also has simple `vim` and `neovim` (default on) toggles directly under `cyberfighter.features.editor.*`.
 
 ## Themes
 

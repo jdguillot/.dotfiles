@@ -111,7 +111,6 @@ in
 
       editor = {
         vim.enable = true;
-        neovim.enable = true;
         zed.enable = true;
       };
 

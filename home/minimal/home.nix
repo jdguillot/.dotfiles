@@ -1,26 +1,9 @@
-{
-  pkgs,
-  ...
-}:
+# Minimal home: only the default-on modules (ssh, zsh, starship, neovim with
+# LazyVim, tmux, btop, lazygit, yazi, carapace) plus vim.
 {
   imports = [
     ../modules
   ];
 
-  cyberfighter = {
-    features = {
-
-      shell = {
-      };
-
-      editor = {
-        vim.enable = true;
-        neovim.enable = true;
-      };
-
-      tools = {
-      };
-    };
-  };
-
+  cyberfighter.features.editor.vim.enable = true;
 }
