@@ -18,23 +18,6 @@ in
   options.cyberfighter.features.sunshine = {
     enable = lib.mkEnableOption "Sunshine game-stream host for Moonlight (native, KMS capture)";
 
-    capture = lib.mkOption {
-      type = lib.types.enum [
-        "kms"
-        "wlr"
-        "x11"
-        "portal"
-        "kwin"
-      ];
-      default = "kms";
-      description = ''
-        Capture backend. `kms` reads the DRM framebuffer directly (needs
-        CAP_SYS_ADMIN, granted below): no compositor consent dialog, no
-        pipewire teardown races, and it can capture the lock screen -- the
-        right choice for a headless host with a dummy plug.
-      '';
-    };
-
     encoder = lib.mkOption {
       type = lib.types.str;
       default = if nvidia then "nvenc" else "software";
@@ -53,16 +36,9 @@ in
       '';
     };
 
-    openFirewall = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Open Sunshine's TCP/UDP ports (47984-48010 range) for LAN clients.";
-    };
-
     keepDisplayOn = lib.mkOption {
       type = lib.types.bool;
-      default = cfg.capture == "kms";
-      defaultText = lib.literalExpression ''cfg.capture == "kms"'';
+      default = true;
       description = ''
         Stop Plasma's power management from turning the display off (or
         suspending) when idle. KMS capture reads the scanout framebuffer, so
@@ -94,11 +70,14 @@ in
     services.sunshine = {
       enable = true;
       inherit package;
-      inherit (cfg) openFirewall;
+      openFirewall = true;
       capSysAdmin = true;
       autoStart = true;
       settings = {
-        inherit (cfg) capture encoder;
+        # Reads the DRM framebuffer directly (needs CAP_SYS_ADMIN): no
+        # compositor consent dialog, and it can capture the lock screen.
+        capture = "kms";
+        inherit (cfg) encoder;
         csrf_allowed_origins = lib.concatStringsSep "," cfg.csrfAllowedOrigins;
       }
       // cfg.settings;
