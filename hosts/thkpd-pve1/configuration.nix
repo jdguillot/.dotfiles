@@ -169,7 +169,6 @@ in
         mediaDir = "/mnt/frigate";
         # The Iris Xe; renderD numbers can swap with the Quadro present.
         renderDevice = "/dev/dri/by-path/pci-0000:00:02.0-render";
-        memory = "6g";
         publicHost = "frigate.cyberfighter.space";
         network = {
           parent = "vmbr0.30";
