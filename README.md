@@ -76,8 +76,8 @@ System modules live in `modules/`.
 - `cyberfighter.traits.*` - per-host purpose flags (currently `dev`),
   defaulted from `traits` in `hosts/default.nix` on both the system and
   home side
-- `cyberfighter.system.*` - hostname, username, locale, timezone,
-  bootloader, and platform metadata
+- `cyberfighter.system.*` - hostname, username, bootloader, and
+  platform metadata
 - `cyberfighter.nix.*` - trusted users, substituters, GC, remote builders,
   and extra `nix.conf` settings
 - `cyberfighter.packages.*` - shared package bundles and extra packages

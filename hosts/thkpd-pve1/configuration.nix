@@ -30,7 +30,6 @@ in
     system = {
       bootloader = {
         type = "systemd-boot";
-        efiCanTouchVariables = true;
         # 127M ESP; a kernel+initrd pair is ~60M, so only the incoming
         # generation plus one fits while a switch writes the new files.
         configurationLimit = 1;

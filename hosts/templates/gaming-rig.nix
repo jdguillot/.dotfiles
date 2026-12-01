@@ -14,12 +14,8 @@
 
   cyberfighter = {
     system = {
-      userDescription = "Jonathan Guillot";
 
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
     };
 
     features = {

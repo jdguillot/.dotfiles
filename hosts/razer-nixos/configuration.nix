@@ -13,7 +13,6 @@
     system = {
       bootloader = {
         type = "systemd-boot";
-        efiCanTouchVariables = true;
         luksDevice = "490adcca-e0d1-4876-a6c4-72a61b0652e7";
       };
 

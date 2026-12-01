@@ -16,7 +16,6 @@
 
   cyberfighter = {
     system = {
-      userDescription = "Jonathan Guillot";
       extraGroups = [ "docker" ];
     };
 

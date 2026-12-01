@@ -18,14 +18,10 @@
 
   cyberfighter = {
     system = {
-      userDescription = "Jonathan Guillot";
       extraGroups = [ "docker" ];
 
-      bootloader = {
-        efiCanTouchVariables = true;
-        # Secure Boot stays on for the Windows dual-boot; implies secureBoot.
-        type = "lanzaboote";
-      };
+      # Secure Boot stays on for the Windows dual-boot.
+      bootloader.type = "lanzaboote";
     };
 
     packages = {
@@ -483,8 +479,11 @@
     owner = config.cyberfighter.system.username;
     mode = "0400";
   };
-  # The gateway is a user service: keep the manager up without a login.
-  users.users.${config.cyberfighter.system.username}.linger = true;
+  users.users.${config.cyberfighter.system.username} = {
+    description = "Jonathan Guillot";
+    # The gateway is a user service: keep the manager up without a login.
+    linger = true;
+  };
 
   virtualisation.waydroid.enable = true; # For Android gaming
 

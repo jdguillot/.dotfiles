@@ -20,10 +20,7 @@
 
   cyberfighter = {
     system = {
-      bootloader = {
-        type = "systemd-boot";
-        efiCanTouchVariables = true;
-      };
+      bootloader.type = "systemd-boot";
     };
 
     packages = {
