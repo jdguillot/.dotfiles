@@ -11,7 +11,6 @@ home/modules/
 │   ├── packages/
 │   ├── profiles/
 │   ├── system/
-│   ├── users/
 │   └── wsl/
 └── features/
     ├── desktop/
@@ -57,14 +56,6 @@ Key options:
 
 - `cyberfighter.packages.includeDev`
 - `cyberfighter.packages.extraPackages`
-
-### `cyberfighter.users`
-
-Key option:
-
-- `cyberfighter.users.extraGroups`
-
-This is metadata only on the Home Manager side; it does not replace system-side user/group declarations.
 
 ### `cyberfighter.wsl`
 
