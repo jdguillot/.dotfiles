@@ -79,7 +79,23 @@ in
         "none"
       ];
       default = "sddm";
-      description = "Display manager to use; `greetd` runs the DankMaterialShell greeter";
+      description = "Display manager to use";
+    };
+
+    greeter = lib.mkOption {
+      type = lib.types.enum [
+        "dms"
+        "tuigreet"
+        "regreet"
+      ];
+      default = "dms";
+      description = ''
+        Greeter to use when displayManager = "greetd".
+        - dms: the DankMaterialShell greeter, which mirrors the primary
+          user's live DMS theme, wallpaper and settings
+        - regreet: GTK greeter themed by hand (see regreet/)
+        - tuigreet: text greeter, no compositor needed
+      '';
     };
 
     firefox = lib.mkOption {
@@ -124,7 +140,7 @@ in
         # services.displayManager.gdm.wayland = true;
       })
 
-      (lib.mkIf (cfg.displayManager == "greetd") {
+      (lib.mkIf (cfg.displayManager == "greetd" && cfg.greeter == "dms") {
         # dms-greeter runs its own compositor and pulls the look from the
         # primary user's live DMS config, so it tracks the desktop instead of
         # being themed separately. greetd itself is enabled by its module.
@@ -133,7 +149,7 @@ in
         assertions = [
           {
             assertion = builtins.elem cfg.environment dmsGreeterCompositors;
-            message = "features.desktop.displayManager = \"greetd\" runs dms-greeter, which needs environment to be one of ${lib.concatStringsSep ", " dmsGreeterCompositors}, not \"${cfg.environment}\".";
+            message = "features.desktop.greeter = \"dms\" needs environment to be one of ${lib.concatStringsSep ", " dmsGreeterCompositors}, not \"${cfg.environment}\".";
           }
         ];
 
@@ -145,6 +161,62 @@ in
           configHome = "/home/${config.cyberfighter.system.username}";
         };
       })
+
+      (lib.mkIf (cfg.displayManager == "greetd" && cfg.greeter == "tuigreet") {
+        services.greetd = {
+          enable = true;
+          settings.default_session = {
+            command = "${pkgs.greetd.tuigreet}/bin/tuigreet --time --remember --cmd ${cfg.environment}-session";
+            user = "greeter";
+          };
+        };
+      })
+
+      (lib.mkIf (cfg.displayManager == "greetd" && cfg.greeter == "regreet") (
+        let
+          # In the store because the greeter user cannot read $HOME; switch
+          # by changing filename + sha256.
+          wallpaper = pkgs.fetchurl {
+            url = "https://raw.githubusercontent.com/jdguillot/walls-catppuccin-mocha/7bfdf10d16ad3a689f9f0cf3a0930da3d1a245a8/dark-waves.jpg";
+            sha256 = "0jillya220x4713wmn1vdspm46wvij2jnp8fib2sfbz42vddvb5k";
+          };
+        in
+        {
+          # Enables greetd and runs ReGreet inside cage; sessions come from
+          # the registered wayland-sessions files, so no --cmd. GStreamer
+          # plugins are baked into pkgs.regreet since nixpkgs #530302.
+          services.displayManager.regreet = {
+            enable = true;
+
+            # Catppuccin Frappé + Lavender GTK theme.
+            theme = {
+              package = pkgs.catppuccin-gtk.override {
+                accents = [ "lavender" ];
+                variant = "frappe";
+                size = "standard";
+              };
+              name = "catppuccin-frappe-lavender-standard";
+            };
+
+            # Native regreet.toml pulled in as-is; only the dynamic store
+            # paths ([background].path) and dark-theme flag are injected.
+            settings = lib.recursiveUpdate (lib.importTOML ./regreet/regreet.toml) {
+              background = {
+                path = "${wallpaper}";
+                fit = "Cover";
+              };
+              GTK.application_prefer_dark_theme = true;
+            };
+
+            # Native CSS for Catppuccin accents on top of the GTK theme.
+            extraCss = ./regreet/catppuccin-frappe.css;
+          };
+
+          # Software renderer: avoids GL-under-cage quirks on this iGPU; a
+          # safe default, not a fix.
+          systemd.services.greetd.environment.GSK_RENDERER = "cairo";
+        }
+      ))
 
       (lib.mkIf (cfg.environment == "plasma6") {
         services.desktopManager.plasma6.enable = true;

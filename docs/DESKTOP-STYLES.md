@@ -167,13 +167,15 @@ defaults to empty.
 
 ### Greeter
 
-`features.desktop.displayManager = "greetd"` runs **dms-greeter** from
+`features.desktop.greeter = "dms"` (the default) runs **dms-greeter** from
 the `dank-greeter` flake input. It launches its own compositor —
 `compositor.name` follows `features.desktop.environment` — and reads the
 primary user's live DMS theme, wallpaper and settings through `configHome`,
-so the login screen tracks the desktop instead of being themed by hand.
+so the login screen tracks the desktop instead of being themed by hand. The
+other choices are `regreet` (GTK, themed in `modules/features/desktop/regreet/`)
+and `tuigreet` (text, no compositor).
 
-The session list is the same one described above, so the greeter
+Either way the session list is the same one described above, so the greeter
 is where you pick noctalia or DMS for the session you are about to start.
 
 ## Editing niri settings from the DMS GUI, without losing them
