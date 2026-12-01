@@ -147,6 +147,19 @@ deviates.
 Core modules (`modules/core/`) are for things every host needs
 (profiles, system identity, users, nix settings); features are opt-in.
 
+Where a change belongs:
+
+- A feature's behavior — its scripts, timers, secrets staging, routes —
+  lives in its module, even when only one host uses it. Hosts select
+  modules and supply machine-specific values.
+- The host where a problem was found does not decide where its fix
+  belongs.
+- Use upstream options first. Add a `cyberfighter.*` option for an
+  actual choice a host makes, not for hypothetical reuse.
+- A module that needs something another module owns (a route, a docker
+  network, a compose project) adds an entry to that module's option
+  instead of configuring the resource itself.
+
 ## Pattern: recording a temporary workaround
 
 A fix that only exists because upstream is broken — an override, a patch,
