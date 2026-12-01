@@ -59,9 +59,9 @@ When enabled, the module:
 
 ### Dotenv-style secrets (Hermes Agent)
 
-`cyberfighter.features.ai.hermes` expects one SOPS key holding a whole dotenv
-blob rather than a single value, because upstream merges the file into
-`$HERMES_HOME/.env`:
+Hermes (Home Manager `cyberfighter.features.hermes`, as on ryzn-server)
+expects one SOPS key holding a whole dotenv blob rather than a single value,
+because upstream merges the file into `$HERMES_HOME/.env`:
 
 ```yaml
 # secrets/secrets.yaml
@@ -70,16 +70,11 @@ hermes-env: |
   OPENROUTER_API_KEY=sk-or-...
 ```
 
-The AI module declares the `sops.secrets."hermes-env"` entry itself, so a host
-only needs `cyberfighter.features.sops.enable = true` plus
-`cyberfighter.features.ai.hermes.secrets.envSecret = "hermes-env"`. Add or edit
-the blob with `sops secrets/secrets.yaml`.
-
-A personal Hermes (Home Manager `cyberfighter.features.hermes`, as on
-ryzn-server) reads the same blob, but the host declares it: a host-key secret
-with `owner` set to the user, passed as `environmentFiles =
+The host declares the secret: a host-key secret with `owner` set to the
+user, passed to the module as `environmentFiles =
 [ "/run/secrets/hermes-env" ]`. The user's age key stays off
-`secrets/secrets.yaml`. The user gateway picks up a change at its next start.
+`secrets/secrets.yaml`. Add or edit the blob with `sops secrets/secrets.yaml`;
+the user gateway picks up a change at its next start.
 
 ### Dotenv blobs for the agent stack on ryzn-server
 

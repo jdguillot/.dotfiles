@@ -7,7 +7,6 @@
     ./comfyui/default.nix
     ./comfyui/openai-api.nix
     ./comfyui/server.nix
-    ./hermes/default.nix
     ./litellm/default.nix
     ./odysseus/default.nix
     ./ollama/default.nix

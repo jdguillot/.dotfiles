@@ -14,7 +14,6 @@
 let
   cfg = config.cyberfighter.features.ai.paperclip;
   traefikCfg = config.cyberfighter.features.traefik;
-  hermesCfg = config.cyberfighter.features.ai.hermes;
 
   runtimeEnv = "/run/paperclip/env";
 
@@ -72,8 +71,8 @@ in
       type = lib.types.port;
       default = 3100;
       description = ''
-        Host loopback port. The Hermes gateway on this host calls back to
-        Paperclip here (http://127.0.0.1:<port>); browsers use traefik.
+        Host loopback port, for host-local clients
+        (http://127.0.0.1:<port>); browsers use traefik.
       '';
     };
 
@@ -90,7 +89,7 @@ in
     bridgeName = lib.mkOption {
       type = lib.types.str;
       default = "br-paperclip";
-      description = "Interface name for the compose network's bridge, fixed so `hermesGateway` has a stable interface to open the Hermes port on. Max 15 chars.";
+      description = "Interface name for the compose network's bridge. Max 15 chars.";
     };
 
     disableSignUp = lib.mkOption {
@@ -134,17 +133,6 @@ in
       };
     };
 
-    hermesGateway = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Open the host's Hermes API server port on this project's bridge
-        (via `ai.hermes.apiServer.interfaces`), so a `hermes_gateway` agent
-        can be reached at http://host.docker.internal:<port>. Needs
-        `ai.hermes.apiServer.enable`.
-      '';
-    };
-
     secrets = {
       envSecret = lib.mkOption {
         type = lib.types.str;
@@ -176,10 +164,6 @@ in
           {
             assertion = config.cyberfighter.features.sops.enable or false;
             message = "cyberfighter.features.ai.paperclip: `secrets.envSecret` requires cyberfighter.features.sops.enable = true.";
-          }
-          {
-            assertion = !cfg.hermesGateway || (hermesCfg.enable && hermesCfg.apiServer.enable);
-            message = "cyberfighter.features.ai.paperclip.hermesGateway needs ai.hermes.enable and ai.hermes.apiServer.enable.";
           }
         ];
 
@@ -232,10 +216,6 @@ in
           sopsFile = lib.mkIf (cfg.secrets.sopsFile != null) cfg.secrets.sopsFile;
         };
       }
-
-      (lib.mkIf cfg.hermesGateway {
-        cyberfighter.features.ai.hermes.apiServer.interfaces = [ cfg.bridgeName ];
-      })
     ]
   );
 }

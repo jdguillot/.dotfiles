@@ -98,7 +98,7 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
   `proxmox`, `autoReboot`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
-- AI agents: `ai.hermes`, `ai.paperclip`
+- AI agents: `ai.paperclip`
 
 Common host shape:
 

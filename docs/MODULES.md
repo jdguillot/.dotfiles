@@ -29,7 +29,6 @@ modules/
     ├── 1password/
     ├── ai/
     │   ├── comfyui/
-    │   ├── hermes/
     │   ├── odysseus/
     │   └── ollama/
     ├── bluetooth/
@@ -559,15 +558,14 @@ read-only everywhere, not just on the nodes that left.
 own `enable`, so turning on one does not pull in the others.
 
 The split that matters: **`ollama` serves models, everything else consumes
-them.** Agents (`ai.hermes` natively, `ai.odysseus` from a container) point their
+them.** Agents (Hermes natively, `ai.odysseus` from a container) point their
 `base_url` at one shared server. Letting each agent bring its own runtime means
 N copies of the weights resident on one GPU.
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
 | `ai.ollama` | `enable`, `acceleration`, `modelsDir`, `models`, `syncModels`, `host`, `port`, `exposeToContainers`, `keepAlive`, `maxLoadedModels`, `numParallel`, `flashAttention`, `kvCacheType`, `groupMembers`, `environmentVariables` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
-| `ai.hermes` | `enable`, `configFile`, `model`, `settings`, `mcpServers`, `stateDir`, `workingDirectory`, `addToSystemPackages`, `extraPackages`, `environment`, `extraEnvironmentFiles`, `secrets.envSecret`, `secrets.sopsFile`, `apiServer.*`, `backend.*`, `container.*` | wraps `hermes-agent.nixosModules.default`; runs the Hermes gateway as a system service for a service-driven agent; a person's own agent uses the Home Manager `hermes` module | <https://hermes-agent.nousresearch.com/docs/getting-started/nix-setup> |
-| `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `hermesGateway`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
+| `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `package`, `listen`, `port`, `baseUrl`, `jsonApi`, `limiter`, `openFirewall`, `exposeToContainers`, `secretKeyFile`, `settings` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
 | `ai.comfyui` | `enable`, `modelsDir`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
@@ -674,21 +672,15 @@ Native host clients should still use loopback. Hermes in particular: upstream's
 `runtime_provider.py` only trusts a configured `base_url` to back bare `custom`
 provider resolution when the host is loopback.
 
-#### Two configuration modes
-
-`configFile` defaults to `null`: `config.yaml` is generated from `model`,
-`settings` and `mcpServers`, deep-merged with runtime edits on disk.
-
-Point `configFile` at a host's own YAML to install it verbatim as
-`$HERMES_HOME/config.yaml` instead -- the whole agent behaviour then lives in
-one readable file (see `hosts/ryzn-server/hermes-config.yaml`). In that mode
-upstream ignores `settings` entirely, so `model`, `settings` and `mcpServers`
-are rejected by an assertion -- edit the YAML instead.
-
-Everything outside `config.yaml` (state dir, backend, container mode, secrets)
-works the same in both modes.
-
 #### Pointing Hermes at a local model
+
+Hermes runs per user, through the Home Manager module
+(`cyberfighter.features.hermes`, see [HOME-MANAGER](HOME-MANAGER.md)).
+Upstream's CLI attaches to the gateway's socket and refuses
+(`unsafe_control_path`) unless the caller's uid owns `HERMES_HOME`, so a
+system gateway under its own user cannot back a person's interactive use.
+Its `config.yaml` is the host's own file
+(`hosts/ryzn-server/hermes-config.yaml`).
 
 Upstream routes every OpenAI-compatible endpoint through one provider profile,
 `custom` (aliases: `ollama`, `local`, `vllm`, `llamacpp`). It takes no API key
@@ -721,57 +713,6 @@ Auxiliary tasks can run on a second, much smaller local model via
 auxiliary providers as experimental, and sanctions exactly this split: text-only
 tasks (compression, titles) on the local endpoint, vision left on `"auto"`
 because it needs a multimodal model.
-
-#### Secrets
-
-`secrets.envSecret` (default `"hermes-env"`) names a key in the SOPS file holding
-a dotenv blob, which sops-nix decrypts and the module appends to
-`$HERMES_HOME/.env`:
-
-```yaml
-# secrets/secrets.yaml
-hermes-env: |
-  ANTHROPIC_API_KEY=sk-ant-...
-  OPENROUTER_API_KEY=sk-or-...
-```
-
-The module declares the `sops.secrets` entry itself, so the host only needs
-`cyberfighter.features.sops.enable = true`. API keys must never go in
-`config.yaml`, `settings`, or `environment` -- those all land in the
-world-readable Nix store.
-
-#### Personal use runs as the user (`cyberfighter.features.hermes`)
-
-Upstream's CLI no longer runs sessions itself: it attaches to the gateway's
-socket and refuses (`unsafe_control_path`) unless the caller's uid owns
-`HERMES_HOME`. A system gateway under its own user therefore cannot back a
-person's interactive use, and sharing its home through a group is no longer
-possible. A person's agent runs through the Home Manager module instead (see
-[HOME-MANAGER](HOME-MANAGER.md)); this NixOS module is for a gateway that only
-services drive, operated with `sudo -u hermes -H hermes`.
-
-#### Backend and container mode
-
-`backend.mode` (`none`/`serve`/`dashboard`) starts a second unit,
-`hermes-backend`, serving `/api/ws` and `/api/pty` for Hermes Desktop, plus the
-admin panel in `dashboard` mode. Binding to a non-loopback address turns on the
-auth gate, so set `backend.sessionTokenSecret` too (the module warns if you do
-not). `backend.waitFor = "interface"` with `backend.interfaceName = "tailscale0"`
-avoids the boot race against `tailscaled`.
-
-`container.enable = true` runs the gateway in an Ubuntu OCI container with a
-persistent writable layer, so the agent can `apt`/`pip`/`npm` install things that
-survive restarts. Upstream forbids combining it with a backend.
-
-#### Service management
-
-```bash
-systemctl status hermes-agent
-journalctl -u hermes-agent -f
-```
-
-Mutating CLI commands (`hermes setup`, `hermes config edit`) are blocked on
-Nix-managed installs; change the Nix config and rebuild instead.
 
 #### ComfyUI as an image model (`ai.comfyui.openaiApi`)
 
@@ -1030,7 +971,7 @@ The module runs upstream's `docker/docker-compose.yml` shape (server +
 `postgres:17-alpine`) with the published `ghcr.io/paperclipai/paperclip` image
 pinned by tag, in `authenticated`/`private` mode, behind a traefik route
 (`publicHost`, `chain-no-auth`: Paperclip has its own login). The server also
-publishes `127.0.0.1:<port>` for the host-side Hermes gateway's callbacks.
+publishes `127.0.0.1:<port>` for host-local clients.
 Telemetry (`PAPERCLIP_TELEMETRY_DISABLED`, `DO_NOT_TRACK`), the announcements
 feed and Claude Code's non-essential traffic are switched off in the compose
 file, and `PAPERCLIP_SECRETS_STRICT_MODE` forces agent API keys to be secret
@@ -1085,30 +1026,6 @@ sudo litellm-keys generate paperclip-claude --models claude-verify --budget 15 -
 sudo litellm-keys generate paperclip-local --models team-coder,team-small
 ```
 
-##### Hermes as a worker (`hermesGateway`)
-
-Needs the system `ai.hermes` gateway, i.e. a Hermes only services drive.
-ryzn-server leaves it off: its Hermes is personal and runs as the user, and
-a worker that can reach it would inherit everything that user can do.
-
-The `hermes_gateway` adapter calls a running Hermes API server
-(`POST /v1/runs` + SSE), so Hermes keeps its own tools, memory and
-local-model config and Paperclip only dispatches tickets. Hermes runs
-natively and Paperclip in a container, so loopback is not shared:
-`ai.hermes.apiServer.enable` binds the API server on `0.0.0.0` and
-`hermesGateway = true` opens its port on `br-paperclip` only (the LAN and the
-tailnet are still firewalled). The API server stays off until `API_SERVER_KEY`
-(16+ characters) is in `hermes-env`.
-
-The adapter refuses plain HTTP to anything but loopback unless the agent's
-config sets `dangerouslyAllowInsecureRemoteHttp: true`. Set it: the hop is
-`host.docker.internal` across a local bridge and never leaves the kernel. The
-alternative the adapter wants, HTTPS through a reverse proxy, would put an API
-that runs terminal commands as the hermes user on the LAN-facing traefik --
-a strictly larger exposure than the flag. Two keys stay distinct:
-`API_SERVER_KEY` (Paperclip -> Hermes) and the agent key Hermes claims after
-approval (Hermes -> Paperclip, at `http://127.0.0.1:3100`).
-
 ##### Intended org chart
 
 - **CEO:** `claude_local` on a Claude connection signed in during onboarding.
@@ -1119,7 +1036,7 @@ approval (Hermes -> Paperclip, at `http://127.0.0.1:3100`).
   CEO cannot bind arbitrary secrets on hires. Git access, for example, is a
   Forgejo bot-account token as a Paperclip secret plus `GIT_CONFIG_*` env
   that turns it into a credential helper, so nothing lands on disk.
-  Hermes is not a worker: it runs as the user (`hermesGateway` stays off).
+  Hermes is not a worker: it runs as the user.
 - **Reviewer:** a `claude_local` agent, model `claude-verify`, with only the
   `paperclip-claude` key bound. It is the review-stage participant on the
   worker's issues, so it reads finished work and never executes it.
