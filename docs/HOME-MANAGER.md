@@ -122,7 +122,6 @@ Notes:
 | --- | --- | --- |
 | `editor.lazyvim` | `enable`, `dev`, `extraPackages`, `languageServers`, `formatters`, `treesitterParsers` | packaged LazyVim stack; `dev` (default: the host's dev trait) gates LSPs, language extras, DAP, copilot, formatters, and the notes stack — off it, LazyVim is a pure editor |
 | `editor.zed` | `enable` | Zed editor module |
-| `editor.micro` | `enable` | Micro editor module |
 
 The base `editor` module also supports simple `vim`, `neovim`, and `vscode` toggles directly under `cyberfighter.features.editor.*`.
 

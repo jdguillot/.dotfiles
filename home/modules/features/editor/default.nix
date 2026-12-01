@@ -11,7 +11,6 @@ in
 {
   imports = [
     ./lazyvim/default.nix
-    ./micro/default.nix
     ./zed/default.nix
   ];
 

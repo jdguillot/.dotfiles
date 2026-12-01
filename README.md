@@ -145,7 +145,7 @@ Home modules live in `home/modules/` and mirror the same `cyberfighter.*` style.
   `kdeconnect`, `hermes`
 - Shell toggles: `bash`, `fish`, `zsh`, `starship`
 - Terminal submodules: `terminal.alacritty`, `terminal.ghostty`
-- Editor submodules: `editor.lazyvim`, `editor.zed`, `editor.micro`
+- Editor submodules: `editor.lazyvim`, `editor.zed`
 - Tool submodules: `tmux`, `zellij`, `yazi`, `btop`, `lazygit`,
   `jujutsu`, `carapace`, `direnv`, `cargoSweep`, `rofi`, `sesh`, `fastfetch`,
   `opencode`, `crush`, `tmuxai`, `mc`, `mcp`, `skills`, `lsp`,
