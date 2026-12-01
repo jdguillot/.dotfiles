@@ -161,7 +161,7 @@ without per-user lines.
 | `fastfetch` | `enable` | system info output |
 | `opencode` | `enable`, `remoteProvider.enable` | opencode config; the Ollama model list is synced on activation (`opencode-sync-ollama-models`) |
 | `crush` | `enable`, `remoteProvider.enable` | Crush (Charm's terminal agent); providers mirror opencode's (`ollama` + `ryzn-remote` incl. CF Access headers), fed from sops via `$(cat …)` substitutions crush expands at startup; installs the binary itself (not in devPackages) |
-| `tmuxai` | `enable`, `remoteProvider.enable`, `models.coder`, `models.small`, `contextSize` | TmuxAI in-tmux assistant (no upstream HM module — native `config.yaml`); direct-Ollama provider only since tmuxai has no custom-header support for the CF tunnel; the sops URL is exported by a wrapper around the binary |
+| `tmuxai` | `enable`, `remoteProvider.enable` | TmuxAI in-tmux assistant (no upstream HM module — native `config.yaml`); direct-Ollama provider only since tmuxai has no custom-header support for the CF tunnel; the sops URL is exported by a wrapper around the binary |
 | `mc` | `enable` | Midnight Commander wrapper; note the option name is `mc`, not `midnight-commander` |
  | `lsp` | `enable` | one server table feeding LSP diagnostics to both Claude Code (generated plugin) and opencode (settings.lsp, auto-download disabled); commands resolve from PATH — the config-language servers (incl. rust-analyzer, typescript-language-server) from devPackages |
 | `agentBrowser` | `enable` | agent-browser CLI (ref-based browser automation for AI agents); wrapped to drive nixpkgs chromium since the upstream Chrome download cannot run on NixOS |
