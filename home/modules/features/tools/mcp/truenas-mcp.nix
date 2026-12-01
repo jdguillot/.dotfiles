@@ -6,10 +6,7 @@
 let
   pins = import ../../../../../.tack;
   src = pins.truenas-mcp;
-  # Retiring the workaround leaves `pkgs.buildGoModule;`.
-  buildGoModule =
-    pkgs.buildGoModule
-  ;
+  buildGoModule = pkgs.buildGoModule;
 in
 buildGoModule (finalAttrs: {
   pname = "truenas-mcp";
