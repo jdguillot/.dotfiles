@@ -277,13 +277,13 @@
       ai.odysseus = {
         enable = true;
 
-        # Use searxng above rather than the bundled container. searxngInstance
-        # derives from it; the module opens 8080 on the compose bridge.
+        # Use searxng above rather than the bundled container; the module
+        # points SEARXNG_INSTANCE at it and opens 8080 on the compose bridge.
         bundledSearxng = false;
 
-        # Loopback only: all access goes through traefik over HTTPS, so the
-        # login and session cookie never cross the LAN in cleartext.
-        bind = "127.0.0.1";
+        # The UI is published on loopback only: all access goes through
+        # traefik over HTTPS, so the login and session cookie never cross the
+        # LAN in cleartext.
         allowedOrigins = [
           # LAN URL (split-horizon) and the tunnel-forwarded team URL; the
           # private team values interpolate from the odysseus-env dotenv.
@@ -292,8 +292,8 @@
         ];
         extraEnv.SECURE_COOKIES = "true";
 
-        # ODYSSEUS_TEAM_HOST / ODYSSEUS_TEAM_ORIGIN.
-        secrets.envSecret = "odysseus-env";
+        # ODYSSEUS_TEAM_HOST / ODYSSEUS_TEAM_ORIGIN come from the odysseus-env
+        # sops dotenv.
 
         # Traefik reaches the container directly over this network.
         extraNetworks = [ "web" ];
@@ -301,11 +301,7 @@
         # Rendered from the traefik.routes.odysseus declaration below.
         labels = config.cyberfighter.features.traefik.routeLabels.odysseus;
 
-        # ollamaBaseUrl derives from ai.ollama (exposeToContainers is on).
-
-        # Container drops to this id; stateDir is owned by it.
-        puid = 1000;
-        pgid = 100;
+        # OLLAMA_BASE_URL derives from ai.ollama (exposeToContainers is on).
       };
 
       # HTTPS in front of the containers; dashboard at

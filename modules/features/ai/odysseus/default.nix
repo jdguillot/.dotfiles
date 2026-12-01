@@ -16,6 +16,28 @@ let
   ollamaCfg = config.cyberfighter.features.ai.ollama;
   searxngCfg = config.cyberfighter.features.searxng;
 
+  # `dev` is upstream's default branch, where fixes land first. tack only
+  # moves it on an explicit `tack update odysseus`; on a bump, re-check
+  # which patches upstream has made redundant. The image is built from this
+  # tree on first start.
+  src = (import ../../../../.tack).odysseus;
+  # Each patch names its upstream issue in a header comment; drop it when
+  # that issue closes.
+  patches = [
+    ./patches/research-probe-timeout.patch
+    ./patches/no-substring-mode-switch.patch
+    ./patches/mcp-email-imap-maxline.patch
+  ];
+
+  # Holds data/ (SQLite DB, settings, sessions, uploads, HF cache) and logs/.
+  # The only thing here a rebuild cannot recreate.
+  stateDir = "/var/lib/odysseus";
+  # Fixed so the Ollama firewall hole has a stable interface. Max 15 chars.
+  bridgeName = "br-odysseus";
+  # The id the container drops to, and owner of stateDir.
+  puid = "1000";
+  pgid = "100";
+
   # `host.docker.internal` is pinned to host-gateway by upstream's compose.
   usesHostOllama = ollamaCfg.enable && ollamaCfg.exposeToContainers;
   defaultOllamaUrl =
@@ -25,33 +47,32 @@ let
   defaultSearxngInstance =
     if searxngCfg.enable then "http://host.docker.internal:${toString searxngCfg.port}" else null;
 
-  searxngInstance =
-    if cfg.searxngInstance != null then
-      cfg.searxngInstance
-    else if !cfg.bundledSearxng then
-      defaultSearxngInstance
-    else
-      null;
+  searxngInstance = if !cfg.bundledSearxng then defaultSearxngInstance else null;
 
   env = {
-    APP_BIND = cfg.bind;
-    APP_PORT = toString cfg.port;
-    APP_DATA_DIR = "${cfg.stateDir}/data";
-    APP_LOGS_DIR = "${cfg.stateDir}/logs";
+    # Loopback only: Docker publishes past networking.firewall, so the bind
+    # address is the access control. Browsers come in through traefik.
+    APP_BIND = "127.0.0.1";
+    APP_PORT = "7000";
+    APP_DATA_DIR = "${stateDir}/data";
+    APP_LOGS_DIR = "${stateDir}/logs";
 
     # Model discovery scans this host for serve ports (11434 included), and
     # EMBEDDING_URL defaults to http://$LLM_HOST:11434/v1/embeddings.
-    LLM_HOST = cfg.llmHost;
-    OLLAMA_BASE_URL = if cfg.ollamaBaseUrl == null then defaultOllamaUrl else cfg.ollamaBaseUrl;
+    # "localhost" inside the container is the container itself.
+    LLM_HOST = "host.docker.internal";
+    OLLAMA_BASE_URL = defaultOllamaUrl;
 
-    AUTH_ENABLED = if cfg.auth then "true" else "false";
+    # The first admin password is printed once, in `journalctl -u odysseus`.
+    AUTH_ENABLED = "true";
     LOCALHOST_BYPASS = "false";
 
-    # Read by patches/research-probe-timeout.patch; inert without it.
-    ODYSSEUS_RESEARCH_PROBE_TIMEOUT = toString cfg.researchProbeTimeout;
+    # Read by patches/research-probe-timeout.patch (upstream hardcodes 15s).
+    # Sized against a cold load of the research model: ~40s for a 30B q4.
+    ODYSSEUS_RESEARCH_PROBE_TIMEOUT = "180";
 
-    PUID = toString cfg.puid;
-    PGID = toString cfg.pgid;
+    PUID = puid;
+    PGID = pgid;
   }
   // lib.optionalAttrs (cfg.allowedOrigins != [ ]) {
     ALLOWED_ORIGINS = lib.concatStringsSep "," cfg.allowedOrigins;
@@ -140,7 +161,7 @@ let
     "  default:"
     "    driver: bridge"
     "    driver_opts:"
-    "      com.docker.network.bridge.name: ${cfg.bridgeName}"
+    "      com.docker.network.bridge.name: ${bridgeName}"
   ]
 
   # External: whoever owns the network creates it; compose must not race it.
@@ -154,14 +175,10 @@ let
   );
 
   # On top of `src`, so pointing src at a working clone keeps them.
-  patchedSrc =
-    if cfg.patches == [ ] then
-      cfg.src
-    else
-      pkgs.applyPatches {
-        name = "odysseus-patched-source";
-        inherit (cfg) src patches;
-      };
+  patchedSrc = pkgs.applyPatches {
+    name = "odysseus-patched-source";
+    inherit src patches;
+  };
 
   runtimeEnv = "/run/odysseus/env";
 
@@ -184,106 +201,6 @@ in
   options.cyberfighter.features.ai.odysseus = {
     enable = lib.mkEnableOption "Odysseus self-hosted AI workspace";
 
-    src = lib.mkOption {
-      type = lib.types.path;
-      # `dev` is upstream's default branch, where fixes land first; `main`
-      # lags it by months (it shipped a broken mcp dep for six weeks, issue
-      # #6209). tack tracks dev but only moves on an explicit
-      # `tack update odysseus` -- on bump, re-check which patches upstream
-      # has made redundant.
-      default = (import ../../../../.tack).odysseus;
-      defaultText = lib.literalExpression "(import ../../../../.tack).odysseus";
-      description = ''
-        Source tree holding docker-compose.yml and the Dockerfile. The image is
-        built from this on first start, so a bump means a rebuild of the image,
-        not just a pull. Can point at a working clone instead.
-      '';
-    };
-
-    patches = lib.mkOption {
-      type = lib.types.listOf lib.types.path;
-      default = [
-        ./patches/research-probe-timeout.patch
-        ./patches/no-substring-mode-switch.patch
-        ./patches/mcp-email-imap-maxline.patch
-      ];
-      defaultText = lib.literalExpression "[ ./patches/research-probe-timeout.patch ./patches/no-substring-mode-switch.patch ./patches/mcp-email-imap-maxline.patch ]";
-      description = ''
-        Patches applied to `src` before the image is built. Each one carries its
-        upstream issue in a header comment -- drop it when that issue closes.
-
-        research-probe-timeout fixes deep research against a local model:
-        upstream probes the endpoint with a hardcoded 15s timeout and no retry,
-        which a cold model load loses to, so research fails unless an earlier
-        chat happened to warm the model. See `researchProbeTimeout`.
-
-        no-substring-mode-switch stops the UI from silently flipping agent mode
-        to chat mode (and persisting it) whenever an error message happens to
-        contain "tool" or "auto".
-
-        mcp-email-imap-maxline mirrors the REST path's imaplib._MAXLINE bump
-        into the MCP email server, whose UID SEARCH otherwise dies on large
-        mailboxes.
-      '';
-    };
-
-    researchProbeTimeout = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 180;
-      description = ''
-        Seconds deep research waits for its liveness probe, via
-        ODYSSEUS_RESEARCH_PROBE_TIMEOUT. Needs the patch of the same name;
-        without it upstream's hardcoded 15 applies and this does nothing.
-
-        Size it against a *cold* load of the research model, not a warm one:
-        a 30B q4 takes ~40s to page into VRAM here, and a card already busy
-        takes longer.
-      '';
-    };
-
-    projectName = lib.mkOption {
-      type = lib.types.str;
-      default = "odysseus";
-      description = "Compose project name. Owns the named volumes -- changing it abandons the old ones.";
-    };
-
-    stateDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/odysseus";
-      description = ''
-        Holds data/ (SQLite DB, settings, sessions, uploads, HF cache) and
-        logs/. The only thing here a rebuild cannot recreate.
-      '';
-    };
-
-    bind = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      example = "0.0.0.0";
-      description = ''
-        Host address the web UI is published on.
-
-        NOT gated by `networking.firewall`: Docker publishes ports with its own
-        DNAT rules, which forwarded traffic hits without traversing INPUT.
-        This value is the whole access-control story, alongside `auth`.
-      '';
-    };
-
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 7000;
-      description = "Host port for the web UI. The container always listens on 7000 internally.";
-    };
-
-    auth = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        AUTH_ENABLED. Leave on for anything reachable off loopback. The first
-        admin password is printed once, in `journalctl -u odysseus`.
-      '';
-    };
-
     allowedOrigins = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
@@ -291,29 +208,6 @@ in
       description = ''
         CORS origins. Upstream defaults to localhost only, so reaching the UI
         by hostname needs that origin listed here.
-      '';
-    };
-
-    ollamaBaseUrl = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "http://host.docker.internal:11434/v1";
-      description = ''
-        OpenAI-compatible endpoint of the Ollama server, as seen from inside
-        the container. Null derives it from `ai.ollama` when that server is
-        enabled with `exposeToContainers`.
-
-        The /v1 suffix is required -- the bare root 404s.
-      '';
-    };
-
-    llmHost = lib.mkOption {
-      type = lib.types.str;
-      default = "host.docker.internal";
-      description = ''
-        Host that model discovery and the default embedding endpoint point at.
-        Inside a container "localhost" is the container itself, so this is the
-        host alias rather than upstream's default.
       '';
     };
 
@@ -329,40 +223,13 @@ in
 
         Set false when SearXNG is a service in its own right rather than an
         implementation detail of Odysseus. `cyberfighter.features.searxng`
-        is the host-native one; with it enabled, `searxngInstance` points here
+        is the host-native one; with it enabled, SEARXNG_INSTANCE points there
         by itself. Search then survives an `src` bump or a `systemctl stop
         odysseus`, and its settings live in this repo rather than in upstream's
         source tree plus a named volume.
 
         Nothing else in the compose project is affected -- ChromaDB and ntfy
         still come up.
-      '';
-    };
-
-    searxngInstance = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "http://host.docker.internal:8080";
-      description = ''
-        SEARXNG_INSTANCE -- the search backend, as seen from inside the
-        container. No /v1 or other suffix; Odysseus appends /search itself.
-
-        Null derives it from `searxng` when `bundledSearxng` is false, and
-        otherwise leaves upstream's `http://searxng:8080` alone.
-
-        This is only the default. Odysseus stores a `search_url` in its own
-        settings that wins over this whenever it is non-empty, so the UI can
-        repoint search at any provider without a rebuild -- leave that field
-        blank to defer to this value.
-      '';
-    };
-
-    bridgeName = lib.mkOption {
-      type = lib.types.str;
-      default = "br-odysseus";
-      description = ''
-        Interface name for the compose network's bridge. Fixed so the Ollama
-        firewall hole below has a stable interface to attach to. Max 15 chars.
       '';
     };
 
@@ -395,18 +262,6 @@ in
       '';
     };
 
-    puid = lib.mkOption {
-      type = lib.types.int;
-      default = 1000;
-      description = "UID the container drops to, and owner of stateDir. `id -u`.";
-    };
-
-    pgid = lib.mkOption {
-      type = lib.types.int;
-      default = 100;
-      description = "GID the container drops to, and group of stateDir. `id -g`.";
-    };
-
     extraEnv = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };
@@ -422,8 +277,7 @@ in
     secrets = {
       envSecret = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
-        default = null;
-        example = "odysseus-env";
+        default = "odysseus-env";
         description = ''
           Key in the SOPS file holding a dotenv blob of API keys, for example:
 
@@ -469,18 +323,14 @@ in
         ];
 
         warnings =
-          lib.optional (cfg.ollamaBaseUrl == null && defaultOllamaUrl == "") ''
-            cyberfighter.features.ai.odysseus: no Ollama endpoint. Either enable
-            `ai.ollama` with `exposeToContainers = true`, or set `ollamaBaseUrl`.
-            Without one, models have to be added by hand in Settings.
-          ''
-          ++ lib.optional (!cfg.auth && cfg.bind != "127.0.0.1") ''
-            cyberfighter.features.ai.odysseus: `auth = false` with a non-loopback
-            bind publishes an unauthenticated workspace with shell and file tools.
+          lib.optional (defaultOllamaUrl == "") ''
+            cyberfighter.features.ai.odysseus: no Ollama endpoint. Enable
+            `ai.ollama` with `exposeToContainers = true`; without it, models
+            have to be added by hand in Settings.
           ''
           ++ lib.optional (!cfg.bundledSearxng && searxngInstance == null) ''
             cyberfighter.features.ai.odysseus: `bundledSearxng = false` with no
-            search backend. Either enable `searxng`, or set `searxngInstance`.
+            search backend. Enable `searxng`.
             Upstream's fallback is http://localhost:8080, which inside the
             container is the container itself, so SearXNG search will fail until
             a `search_url` is set in Settings.
@@ -492,15 +342,15 @@ in
           '';
 
         # Host services with exposeToContainers open their port here.
-        cyberfighter.features.docker.containerBridges = [ cfg.bridgeName ];
+        cyberfighter.features.docker.containerBridges = [ bridgeName ];
 
         # Bind-mount targets, owned by the id the container drops to. `+C`
         # because the HF cache under data/ fragments badly under CoW.
         systemd.tmpfiles.rules = [
-          "d ${cfg.stateDir} 0750 ${toString cfg.puid} ${toString cfg.pgid} -"
-          "h ${cfg.stateDir} - - - - +C"
-          "d ${cfg.stateDir}/data 0750 ${toString cfg.puid} ${toString cfg.pgid} -"
-          "d ${cfg.stateDir}/logs 0750 ${toString cfg.puid} ${toString cfg.pgid} -"
+          "d ${stateDir} 0750 ${puid} ${pgid} -"
+          "h ${stateDir} - - - - +C"
+          "d ${stateDir}/data 0750 ${puid} ${pgid} -"
+          "d ${stateDir}/logs 0750 ${puid} ${pgid} -"
         ];
 
         cyberfighter.features.compose.projects.odysseus = {
@@ -508,7 +358,7 @@ in
           # Explicit -p: the project directory is a store path, so the
           # directory basename would rename the project on every source bump
           # and orphan its volumes.
-          inherit (cfg) projectName;
+          projectName = "odysseus";
           files = [
             "${patchedSrc}/docker-compose.yml"
             "${overrideFile}"

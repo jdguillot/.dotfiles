@@ -547,7 +547,7 @@ N copies of the weights resident on one GPU.
 | --- | --- | --- | --- |
 | `ai.ollama` | `enable`, `models`, `derivedModels`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
 | `ai.paperclip` | `enable`, `publicHost`, `disableSignUp`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
-| `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
+| `ai.odysseus` | `enable`, `allowedOrigins`, `bundledSearxng`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `port`, `baseUrl`, `openFirewall`, `exposeToContainers`, `secretKeyFile` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
 | `ai.comfyui` | `enable`, `modelsDir`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
 | `ai.comfyui.server` | `enable`, `bind`, `port`, `cliArgs`, `dataDir`, `userDataDir`, `user`, `group` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
@@ -841,31 +841,24 @@ A self-hosted AI workspace -- chat, agents, deep research, documents, email,
 notes, calendar -- bundling ChromaDB, SearXNG and ntfy alongside itself.
 
 Upstream publishes **no image and no release tags**, so `build: .` off a source
-tree is the supported install. The module pins that tree with `fetchFromGitHub`
-(`main`, upstream's curated branch; `dev` is the default and moves faster) and a
-systemd oneshot runs `docker compose up -d --build`. Same call as ComfyUI: a bad
-upstream commit can never block a `nixos-rebuild`, and the image tag -- here, the
-`src` rev -- is the only version pin.
-
-`src` is the sole thing to bump:
-
-```bash
-nix-prefetch-url --unpack https://github.com/odysseus-dev/odysseus/archive/<rev>.tar.gz
-nix hash convert --to sri --hash-algo sha256 <output>
-```
+tree is the supported install. The module pins that tree as the tack pin
+`odysseus` (upstream's `dev` branch, where fixes land first) and a systemd
+oneshot runs `docker compose up -d --build`. Same call as ComfyUI: a bad
+upstream commit can never block a `nixos-rebuild`, and the image tag -- here,
+the pinned rev -- is the only version pin. `tack update odysseus` bumps it.
 
 Two details the compose invocation depends on:
 
 - **`-p odysseus`.** The project directory is a store path, so without an
-  explicit project name every `src` bump renames the project and orphans its
+  explicit project name every source bump renames the project and orphans its
   named volumes (`odysseus_chromadb-data`, `odysseus_searxng-data`).
-- **`bridgeName`.** Compose would name its bridge `br-<random>`, and the
+- **The bridge name.** Compose would name its bridge `br-<random>`, and the
   firewall hole `ai.ollama` opens is per-interface. `host-gateway` resolves to
   `docker0`'s address, but the packet still *arrives* on the compose bridge, so
   `exposeToContainers`' `docker0` rule never matches it. The module pins the
-  interface name and opens `ai.ollama.port` on it.
+  interface name (`br-odysseus`) and opens `ai.ollama.port` on it.
 
-`ollamaBaseUrl` defaults to `http://host.docker.internal:<port>/v1` whenever
+`OLLAMA_BASE_URL` is `http://host.docker.internal:<port>/v1` whenever
 `ai.ollama` is enabled with `exposeToContainers`. The `/v1` suffix is required;
 the bare root 404s.
 
@@ -877,12 +870,12 @@ reason -- without it, `extraEnv` would silently do nothing.
 
 ##### Patches
 
-`patches` applies to `src` before the image is built, via `applyPatches`. Kept
-separate from `src` so pointing that at a working clone keeps them, and so
-dropping one when it lands upstream is a one-line change rather than a re-pin.
+The module applies its `patches/` to the pinned source before the image is
+built, via `applyPatches`, so dropping one when it lands upstream is a
+one-line change rather than a re-pin.
 Each file carries its upstream issue in a header comment.
 
-The default one fixes **deep research against a local model**. Upstream probes
+The first fixes **deep research against a local model**. Upstream probes
 the endpoint before starting research (`src/research_handler.py`, a `"hi"` with
 `max_tokens=5`) using a hardcoded `timeout=15, max_retries=1`. A cold model load
 loses that race, so research fails outright unless an earlier chat happened to
@@ -893,8 +886,7 @@ is exactly why "say hello first, then research" works.
 That is upstream [#4620](https://github.com/odysseus-dev/odysseus/issues/4620),
 still open; PR #4628 proposed this same fix and was closed unmerged. The patch
 makes the value read `ODYSSEUS_RESEARCH_PROBE_TIMEOUT`, which
-`researchProbeTimeout` sets (default 180). Size it against a *cold* load, not a
-warm one.
+the module sets to 180. Size it against a *cold* load, not a warm one.
 
 A related trap when debugging this: `DEAD_HOST_COOLDOWN = 20.0` in
 `src/llm_core.py` marks a host dead after a connect failure and fast-fails
@@ -903,8 +895,8 @@ everything to it for 20s, so an immediate retry also goes nowhere.
 ##### Dropping the bundled SearXNG
 
 `bundledSearxng = false` removes the SearXNG container from the compose project
-and points `SEARXNG_INSTANCE` at something else -- `searxng` on the host by
-default, or `searxngInstance` explicitly. ChromaDB and ntfy are untouched.
+and points `SEARXNG_INSTANCE` at `searxng` on the host. ChromaDB and ntfy are
+untouched.
 
 Upstream ships no switch for this: the service carries no profile, and odysseus
 waits on its healthcheck unconditionally. So the override does it with two YAML
@@ -927,10 +919,11 @@ pairing. And Odysseus stores a `search_url` in its own settings that wins over
 `SEARXNG_INSTANCE` whenever it is non-empty, so a value set in the UI silently
 overrides anything configured here; leave that field blank to defer to Nix.
 
-Ports: the UI on `bind`:`port`, and loopback-only `8100` (ChromaDB), `8080`
+Ports: the UI on `127.0.0.1:7000`, and loopback-only `8100` (ChromaDB), `8080`
 (SearXNG, when bundled) and `8091` (ntfy). Docker publishes these with its
 own DNAT rules, which never traverse the INPUT chain `networking.firewall`
-manages -- `bind` and `auth` are the whole access-control story.
+manages -- the loopback bind and the app's own login are the whole
+access-control story.
 
 The first admin password is printed once:
 
