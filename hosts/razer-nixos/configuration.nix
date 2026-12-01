@@ -113,11 +113,6 @@
       security.firejail = true;
 
       vpn.pia.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
     };
 
     filesystems.truenas = {

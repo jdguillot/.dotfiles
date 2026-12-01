@@ -113,10 +113,6 @@
         };
       };
 
-      # Decrypts secrets/secrets.yaml with the host SSH key. Every module
-      # declaring a name-style secret below depends on this.
-      sops.enable = true;
-
       # CI for the dotfiles repo against this host's own /nix/store. Needs
       # the github-runner-pat sops secret (fine-grained, Administration RW).
       github-runner = {

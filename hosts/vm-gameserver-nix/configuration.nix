@@ -35,11 +35,6 @@
 
       tailscale.enable = true;
 
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
-
       gameserver = {
         enable = true;
         ludusavi.enable = true;

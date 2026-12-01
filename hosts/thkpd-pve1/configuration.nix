@@ -188,11 +188,7 @@ in
         downloadsDir = "/mnt/media/downloads";
       };
 
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-        deployUserAgeKey = true;
-      };
+      sops.deployUserAgeKey = true;
     };
   };
 

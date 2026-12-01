@@ -25,11 +25,6 @@
 
       docker.enable = true;
       tailscale.enable = true;
-
-      sops = {
-        enable = true;
-        defaultSopsFile = ../../secrets/secrets.yaml;
-      };
     };
   };
 

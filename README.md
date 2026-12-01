@@ -115,7 +115,6 @@ Common host shape:
       graphics.enable = true;
       docker.enable = true;
       tailscale.enable = true;
-      sops.enable = true;
     };
   };
 }

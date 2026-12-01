@@ -70,7 +70,6 @@ in
 
       vscode.enable = true;
 
-      sops.enable = true;
       ssh.enable = true;
     };
   };

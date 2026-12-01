@@ -32,28 +32,26 @@ The NixOS wrapper lives at `modules/features/sops/`.
 
 Available options:
 
-- `cyberfighter.features.sops.enable`
-- `cyberfighter.features.sops.defaultSopsFile`
-- `cyberfighter.features.sops.sshKeyPath`
+- `cyberfighter.features.sops.enable` (on by default)
 - `cyberfighter.features.sops.deployUserAgeKey`
 
 ### What it does
 
 When enabled, the module:
 
-- points `sops.defaultSopsFile` at the configured file
-- uses the host SSH key as an `age` source via `sops.age.sshKeyPaths`
+- points `sops.defaultSopsFile` at `secrets/secrets.yaml`
+- uses the host SSH key (`/etc/ssh/ssh_host_ed25519_key`) as an `age` source via `sops.age.sshKeyPaths`
 - stores the generated machine key at `/var/lib/sops-nix/key.txt`
 - can derive a user-readable age key at `~/.config/sops/age/keys.txt` during activation when `deployUserAgeKey = true`
 
 ### Typical host usage
 
+Nothing to set: every host gets it. A host whose primary user also needs to
+decrypt adds the user key:
+
 ```nix
 {
-  cyberfighter.features.sops = {
-    enable = true;
-    defaultSopsFile = ../../secrets/secrets.yaml;
-  };
+  cyberfighter.features.sops.deployUserAgeKey = true;
 }
 ```
 
