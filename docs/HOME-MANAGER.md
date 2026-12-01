@@ -59,18 +59,13 @@ Key options:
 
 ### `cyberfighter.wsl`
 
-Key options:
+Key option:
 
-- `cyberfighter.wsl.enable`
-- `cyberfighter.wsl.includeWindowsPaths`
-- `cyberfighter.wsl.windowsUsername`
-- `cyberfighter.wsl.extraWindowsPaths`
-- `cyberfighter.wsl.includeSystemPaths`
+- `cyberfighter.wsl.enable` (defaults to on under the `wsl` profile)
 
 Notes:
 
-- If `windowsUsername` is set, the module uses a fast path for Windows-path setup.
-- If `includeWindowsPaths = true`, the module falls back to slower `wslpath`/`wslvar` discovery.
+- Windows system paths are always added; the Windows user's paths come from a shell function that auto-detects the Windows home once and caches it.
 - When `features.ssh.enable = true` and `features.ssh.onepass = true`, the module also bridges the Windows 1Password SSH agent into WSL using `npiperelay.exe` and `socat`.
 
 ## Main feature modules
@@ -268,12 +263,6 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
 {
   cyberfighter = {
     profile.enable = "wsl";
-
-    wsl = {
-      enable = true;
-      windowsUsername = "mywindowsuser";
-      includeSystemPaths = false;
-    };
 
     features = {
       ssh = {
