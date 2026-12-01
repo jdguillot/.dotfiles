@@ -76,7 +76,9 @@ nix eval .#nixosConfigurations.<hostname>.config.system.build.toplevel.drvPath
 
 Format with `nix fmt` before committing; CI builds
 `.#checks.x86_64-linux.formatting`, which fails on any file `nix fmt`
-would change.
+would change. In Claude Code, a PostToolUse hook in
+`.claude/settings.json` runs `nix fmt` on each `.nix` file as it is
+edited.
 
 Run the full check only when a change is genuinely cross-host (e.g.
 `flake.nix`, `modules/core/`, or `hosts/default.nix`).
