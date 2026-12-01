@@ -131,7 +131,6 @@ in
       };
 
       tools = {
-        tmux.enable = true;
         zellij.enable = true;
         rofi.enable = true;
         jujutsu = {

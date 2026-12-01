@@ -24,7 +24,6 @@
       };
 
       tools = {
-        tmux.enable = true;
       };
     };
   };

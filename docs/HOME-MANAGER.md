@@ -151,7 +151,7 @@ without per-user lines.
 
 | Submodule | Main options | Notes |
 | --- | --- | --- |
-| `tmux` | `enable`, `shell`, `historyLimit`, `escapeTime`, `theme` | tmux config |
+| `tmux` | `enable` (default on) | tmux config (zsh, 100000-line history) |
 | `zellij` | `enable` | Zellij multiplexer |
 | `yazi` | `enable` (default on) | terminal file manager |
 | `btop` | `enable` (default on) | system monitor |

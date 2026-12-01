@@ -53,7 +53,6 @@
 
       tools = {
         mc.enable = true;
-        tmux.enable = true;
         zellij.enable = true;
         direnv.enable = true;
         cargoSweep.enable = true;
