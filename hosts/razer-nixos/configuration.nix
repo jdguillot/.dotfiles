@@ -57,7 +57,6 @@
       desktop = {
         environment = "niri";
         displayManager = "greetd";
-        firefox = true;
       };
 
       graphics = {

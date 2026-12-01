@@ -233,7 +233,7 @@ Example:
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `desktop` | `enable`, `environment`, `displayManager`, `greeter`, `firefox` | supports `plasma6`, `plasma5`, `gnome`, `hyprland`, `niri`, or `none`; current hosts use `plasma6` and `niri`. `greeter` selects `dms` (default, the DankMaterialShell greeter from the `dank-greeter` input), `regreet`, or `tuigreet`. The `niri` environment also registers a greeter session per desktop shell (`Niri (Noctalia)`, `Niri (DankMaterialShell)`) — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) | <https://mynixos.com/search?q=services.desktopManager> |
+| `desktop` | `enable`, `environment`, `displayManager`, `firefox` (default on) | supports `plasma6`, `plasma5`, `gnome`, `hyprland`, `niri`, or `none`; current hosts use `plasma6` and `niri`. `displayManager = "greetd"` runs the DankMaterialShell greeter from the `dank-greeter` input. The `niri` environment also registers a greeter session per desktop shell (`Niri (Noctalia)`, `Niri (DankMaterialShell)`) — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) | <https://mynixos.com/search?q=services.desktopManager> |
 | `graphics` | `enable`, `nvidia.enable`, `nvidia.prime.enable`, `nvidia.prime.intelBusId`, `nvidia.prime.nvidiaBusId`, `nvidia.powerManagement`, `nvidia.driverBranch` | GPU acceleration and vendor-specific tuning | <https://mynixos.com/search?q=hardware.nvidia> |
 | `sound` | `enable` | PipeWire-based sound stack | <https://mynixos.com/search?q=services.pipewire.enable> |
 | `fonts` | `enable` | common programming and desktop font packages | <https://mynixos.com/search?q=fonts.packages> |
@@ -1091,11 +1091,7 @@ curl -s http://127.0.0.1:3100/api/health
   cyberfighter = {
     # profile and identity default from the host's hosts/default.nix entry
     features = {
-      desktop = {
-        environment = "plasma6";
-        firefox = true;
-      };
-
+      desktop.environment = "plasma6";
       graphics.enable = true;
       docker.enable = true;
       tailscale.enable = true;

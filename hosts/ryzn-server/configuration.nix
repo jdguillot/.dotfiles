@@ -34,10 +34,7 @@
     };
 
     features = {
-      desktop = {
-        environment = "plasma6";
-        firefox = true;
-      };
+      desktop.environment = "plasma6";
 
       ssh.enable = true;
 

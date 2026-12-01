@@ -27,10 +27,7 @@
     ];
 
     features = {
-      desktop = {
-        environment = "plasma6"; # or "gnome", "hyprland"
-        firefox = true;
-      };
+      desktop.environment = "plasma6"; # or "gnome", "hyprland", "niri"
 
       graphics.enable = true;
 
