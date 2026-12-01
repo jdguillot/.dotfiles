@@ -23,7 +23,6 @@
       # Git, shell, editor, and tools are enabled by default
 
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [
           "WorkOnlogic"

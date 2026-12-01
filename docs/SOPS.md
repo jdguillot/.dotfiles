@@ -140,9 +140,8 @@ The Home Manager SSH module can read encrypted host entries from `home/modules/f
 
 Relevant SSH options:
 
-- `cyberfighter.features.ssh.enable`
+- `cyberfighter.features.ssh.enable` (on by default)
 - `cyberfighter.features.ssh.onepass`
-- `cyberfighter.features.ssh.extraConfig`
 - `cyberfighter.features.ssh.hosts`
 
 Example:
@@ -150,7 +149,6 @@ Example:
 ```nix
 {
   cyberfighter.features.ssh = {
-    enable = true;
     onepass = true;
     hosts = [
       "thkpd-pve1"
@@ -302,7 +300,7 @@ For Home Manager SSH entries, also confirm that:
 
 - the alias exists in `home/modules/features/ssh/ssh-hosts.yaml`
 - the alias is listed in `cyberfighter.features.ssh.hosts`
-- `cyberfighter.features.ssh.enable = true`
+- `cyberfighter.features.ssh.enable` has not been turned off
 
 ## Further reading
 

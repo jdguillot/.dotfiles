@@ -10,10 +10,6 @@
   cyberfighter = {
     features = {
 
-      ssh = {
-        enable = true;
-      };
-
       shell = {
       };
 

@@ -82,7 +82,7 @@ Notes:
 | `terminal` | `enable` | shared terminal entry point |
 | `editor` | `enable`, `vim.enable`, `vim.plugins`, `neovim.enable`, `vscode.enable`, `vscode.extensions` | shared editor entry point |
 | `desktop` | `enable`, `firefox.enable`, `firefox.package`, `bitwarden.enable`, `extraPackages` | desktop applications for user environments |
-| `ssh` | `enable`, `onepass`, `extraConfig`, `hosts` | SSH client config plus optional encrypted host snippets |
+| `ssh` | `enable` (default on), `onepass`, `hosts` | SSH client config plus optional encrypted host snippets |
 | `sops` | `enable` | enables the Home Manager `sops-nix` wrapper |
 | `tools` | `enable`, `enableDefault`, `extraPackages` | shared CLI/tool bundle |
 | `noctalia` | `enable` | Noctalia v5, the fallback shell beside DMS: Home Manager's `programs.noctalia` with nixpkgs' package and a native `config.toml` (validated at build time); GUI changes go to `~/.local/state/noctalia/settings.toml` and override it |
@@ -189,7 +189,6 @@ Example:
 ```nix
 {
   cyberfighter.features.ssh = {
-    enable = true;
     onepass = true;
     hosts = [
       "thkpd-pve1"
@@ -230,7 +229,6 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
 
     features = {
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [ "simple-vm" ];
       };
@@ -283,7 +281,6 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
 
     features = {
       ssh = {
-        enable = true;
         onepass = true;
       };
 

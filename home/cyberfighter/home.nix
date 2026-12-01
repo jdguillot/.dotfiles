@@ -34,7 +34,6 @@ in
       # Git, shell, editor, tools enabled by default
 
       ssh = {
-        enable = true;
         onepass = true;
         hosts = [
           "thkpd-pve1"
