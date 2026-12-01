@@ -12,12 +12,15 @@
 let
   cfg = config.cyberfighter.features.ai.comfyui;
 
+  # ComfyUI models root: the directory holding checkpoints/, vae/ and friends.
+  modelsDir = "/var/lib/comfyui/models/models";
+
   modelType = lib.types.submodule {
     options = {
       path = lib.mkOption {
         type = lib.types.str;
         example = "vae/flux2-vae.safetensors";
-        description = "Destination relative to `modelsDir`, including the ComfyUI subdirectory.";
+        description = "Destination relative to the models root (/var/lib/comfyui/models/models), including the ComfyUI subdirectory.";
       };
 
       url = lib.mkOption {
@@ -46,7 +49,7 @@ let
   # Reject paths escaping modelsDir at eval time.
   badPaths = lib.filter (m: lib.hasPrefix "/" m.path || lib.hasInfix ".." m.path) cfg.models;
 
-  escapedDir = lib.escapeShellArg cfg.modelsDir;
+  escapedDir = lib.escapeShellArg modelsDir;
 
   syncLines = lib.concatMapStringsSep "\n" (
     m:
@@ -121,16 +124,10 @@ in
   options.cyberfighter.features.ai.comfyui = {
     enable = lib.mkEnableOption "declarative ComfyUI model downloads";
 
-    modelsDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/comfyui/models/models";
-      description = "ComfyUI models root -- the directory holding checkpoints/, vae/, and friends.";
-    };
-
     user = lib.mkOption {
       type = lib.types.str;
       default = "root";
-      description = "User the loader runs as. Must own `modelsDir`.";
+      description = "User the loader runs as. Must own the models root.";
     };
 
     group = lib.mkOption {
@@ -153,7 +150,7 @@ in
       type = lib.types.listOf modelType;
       default = [ ];
       description = ''
-        Models to keep present under `modelsDir`. Existing files are left
+        Models to keep present under the models root. Existing files are left
         alone, so ad-hoc downloads through ComfyUI Manager still work; only
         missing entries are fetched.
       '';

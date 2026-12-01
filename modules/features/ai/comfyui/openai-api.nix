@@ -14,7 +14,16 @@ let
   cfg = config.cyberfighter.features.ai.comfyui.openaiApi;
 
   # Bind wide only for containers; exposure scoped by per-bridge holes.
-  listenHost = if cfg.exposeToContainers then "0.0.0.0" else cfg.listen;
+  listenHost = if cfg.exposeToContainers then "0.0.0.0" else "127.0.0.1";
+  # Serves /v1/models, /v1/images/generations and /health.
+  port = 7860;
+
+  # Exposed models, as model id -> ComfyUI graph in API format ("Save (API
+  # Format)"), ending in SaveImage. Inputs equal to "%PROMPT%", "%NEGATIVE%",
+  # "%SEED%", "%WIDTH%", "%HEIGHT%" or "%BATCH%" are substituted.
+  workflows = {
+    flux1-schnell = ./workflows/flux1-schnell.json;
+  };
 
   # Explicit interpreter rather than patchShebangs: the unit runs under
   # DynamicUser with no inherited PATH, so /usr/bin/env has nothing to find.
@@ -29,96 +38,18 @@ let
     lib.mapAttrsToList (name: path: {
       name = "${name}.json";
       inherit path;
-    }) cfg.workflows
+    }) workflows
   );
 in
 {
   options.cyberfighter.features.ai.comfyui.openaiApi = {
     enable = lib.mkEnableOption "OpenAI images API in front of ComfyUI";
 
-    comfyuiUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "http://127.0.0.1:8188";
-      description = "ComfyUI root. Loopback -- the shim runs on the host, next to it.";
-    };
-
-    listen = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Bind address, when `exposeToContainers` is off.";
-    };
-
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 7860;
-      description = "Listen port. Serves /v1/models, /v1/images/generations and /health.";
-    };
-
-    workflows = lib.mkOption {
-      type = lib.types.attrsOf lib.types.path;
-      default = {
-        flux1-schnell = ./workflows/flux1-schnell.json;
-      };
-      defaultText = lib.literalExpression "{ flux1-schnell = ./workflows/flux1-schnell.json; }";
-      example = lib.literalExpression ''
-        {
-          flux1-schnell = ./workflows/flux1-schnell.json;
-          flux2-klein = ./workflows/flux2-klein.json;
-        }
-      '';
-      description = ''
-        Exposed models, as name -> workflow file. The attribute name is the
-        model id clients select; the file is a ComfyUI graph in **API format**
-        ("Save (API Format)" in the web UI, not the editor format).
-
-        Placeholders are substituted structurally after the JSON is parsed, so
-        any input whose value is exactly one of these is replaced:
-
-          "%PROMPT%"  "%NEGATIVE%"  "%SEED%"  "%WIDTH%"  "%HEIGHT%"  "%BATCH%"
-
-        The workflow has to end in SaveImage -- that is what puts the result in
-        ComfyUI's history for the shim to read back.
-
-        The default drives `flux1-schnell-fp8.safetensors`, which carries its
-        own CLIP and VAE, so it needs no other files. A GGUF stack needs its own
-        workflow: separate UnetLoaderGGUF, DualCLIPLoader and VAELoader nodes.
-      '';
-    };
-
-    freeAfterRun = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Call ComfyUI's POST /free after every run, releasing the checkpoint
-        from VRAM.
-
-        On by default because ComfyUI otherwise keeps it resident forever, and
-        on a card it shares with `ai.ollama` that is not a cache, it is a leak:
-        a 17GB Flux checkpoint left loaded means Ollama cannot load a 19GB
-        model and its requests fail outright.
-
-        The cost is a cold checkpoint read on the next image. Same trade as
-        Ollama's keep-alive, and the same reasoning -- a box that also games
-        and serves LLMs cannot let one runtime pin the GPU.
-
-        Turn off only on a host where ComfyUI owns the card.
-      '';
-    };
-
-    timeout = lib.mkOption {
-      type = lib.types.ints.positive;
-      default = 600;
-      description = ''
-        Seconds to wait for a run. Generous on purpose: the first request after
-        a cold start pays the checkpoint load before it samples anything.
-      '';
-    };
-
     exposeToContainers = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = ''
-        Bind 0.0.0.0 and open `port` on every bridge registered in
+        Bind 0.0.0.0 and open the port (7860) on every bridge registered in
         `cyberfighter.features.docker.containerBridges`, for containerised
         clients. Not `allowedTCPPorts` -- that would put an unauthenticated
         image generator on the LAN.
@@ -127,13 +58,6 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = cfg.workflows != { };
-        message = "cyberfighter.features.ai.comfyui.openaiApi: `workflows` is empty, so no model would be served.";
-      }
-    ];
-
     systemd.services.comfyui-openai-shim = {
       description = "OpenAI images API for ComfyUI";
       after = [ "network.target" ];
@@ -143,11 +67,17 @@ in
         ExecStart = lib.concatStringsSep " " [
           "${shim}/bin/comfyui-openai-shim"
           "--listen ${listenHost}"
-          "--port ${toString cfg.port}"
-          "--comfyui ${cfg.comfyuiUrl}"
+          "--port ${toString port}"
+          # Loopback: the shim runs on the host, next to ComfyUI.
+          "--comfyui http://127.0.0.1:8188"
           "--workflows ${workflowDir}"
-          "--timeout ${toString cfg.timeout}"
-          (if cfg.freeAfterRun then "--free-after-run" else "--no-free-after-run")
+          # Generous: the first request after a cold start pays the
+          # checkpoint load before it samples anything.
+          "--timeout 600"
+          # Releases the checkpoint from VRAM after every run. Otherwise a
+          # 17GB Flux checkpoint stays resident and Ollama, sharing the
+          # card, cannot load its model.
+          "--free-after-run"
         ];
 
         # Stateless translator: no user, no writable path, nothing to persist.
@@ -173,7 +103,7 @@ in
 
     networking.firewall.interfaces = lib.mkIf cfg.exposeToContainers (
       lib.genAttrs config.cyberfighter.features.docker.containerBridges (_: {
-        allowedTCPPorts = [ cfg.port ];
+        allowedTCPPorts = [ port ];
       })
     );
   };

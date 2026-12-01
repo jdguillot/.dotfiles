@@ -549,9 +549,9 @@ N copies of the weights resident on one GPU.
 | `ai.paperclip` | `enable`, `publicHost`, `disableSignUp`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `allowedOrigins`, `bundledSearxng`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `port`, `baseUrl`, `openFirewall`, `exposeToContainers`, `secretKeyFile` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
-| `ai.comfyui` | `enable`, `modelsDir`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
-| `ai.comfyui.server` | `enable`, `bind`, `port`, `cliArgs`, `dataDir`, `userDataDir`, `user`, `group` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
-| `ai.comfyui.openaiApi` | `enable`, `comfyuiUrl`, `listen`, `port`, `workflows`, `freeAfterRun`, `timeout`, `exposeToContainers` | translates `/v1/images/generations` to a ComfyUI workflow run, so image clients can use ComfyUI as a model | <https://docs.comfy.org/development/comfyui-server/comms_routes> |
+| `ai.comfyui` | `enable`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
+| `ai.comfyui.server` | `enable`, `publicHost` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
+| `ai.comfyui.openaiApi` | `enable`, `exposeToContainers` | translates `/v1/images/generations` to a ComfyUI workflow run, so image clients can use ComfyUI as a model | <https://docs.comfy.org/development/comfyui-server/comms_routes> |
 
 #### Local inference (`ai.ollama`)
 
@@ -711,9 +711,9 @@ and exists precisely so a second diffusion runtime never lands on the same GPU.
 
 **Be clear about the tradeoff.** A ComfyUI graph gets flattened to
 prompt-in/image-out. Anything a workflow does beyond that -- ControlNet, LoRA
-stacks, upscale chains, custom nodes -- is invisible to the caller. `workflows`
-is how you get that expressiveness back: one file per exposed model, and the
-attribute name is the model id clients select.
+stacks, upscale chains, custom nodes -- is invisible to the caller. The
+`workflows` set in the module is how you get that expressiveness back: one
+file per exposed model, and the attribute name is the model id clients select.
 
 Workflow files are ComfyUI's **API format** -- "Save (API Format)" in the web
 UI, not the editor format the canvas saves by default. Build the graph in
@@ -746,7 +746,7 @@ curl -s localhost:7860/v1/models          # exposed workflow names
 systemctl status comfyui-openai-shim
 ```
 
-##### VRAM: `freeAfterRun` is load-bearing
+##### VRAM: freeing after every run is load-bearing
 
 ComfyUI keeps a checkpoint resident in VRAM indefinitely after a run. On a card
 it shares with Ollama that is not a cache, it is a leak. Measured here: a single
@@ -760,14 +760,14 @@ ollama[1286]: Load failed ... timed out waiting for llama-server to start
 -- and every Odysseus chat turn failed, with nothing in Odysseus's own logs to
 explain why.
 
-`freeAfterRun` (on by default) calls ComfyUI's `POST /free` after every run,
+The shim (`--free-after-run`) calls ComfyUI's `POST /free` after every run,
 including a run that failed *after* loading the checkpoint, which holds just as
 much. Measured across one generation:
 
 ```text
 before  1,445 MiB
 peak   16,549 MiB
-after   1,445 MiB      # without freeAfterRun this stays at ~17.5GB
+after   1,445 MiB      # without the free this stays at ~17.5GB
 ```
 
 The cost is a cold checkpoint read on the next image -- about 25s of a 29s
