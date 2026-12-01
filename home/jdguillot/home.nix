@@ -40,7 +40,6 @@
 
       editor = {
         neovim.enable = true;
-        lazyvim.enable = true;
       };
 
       desktop = {
