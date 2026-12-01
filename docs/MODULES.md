@@ -274,7 +274,7 @@ Example:
 | `github-runner` | `enable`, `url`, `name`, `count`, `ephemeral`, `extraLabels`, `extraPackages`, `extraGroups`, `secrets.token`, `tokenFile` | native self-hosted GitHub Actions runner (`services.github-runners`); jobs share the host's `/nix/store` and nix-daemon, so there is no per-job disk budget; ephemeral by default since the repo is public — pair with "Require approval for all outside collaborators"; ephemeral runners are exempt from restart-on-switch (`restartIfChanged = false`), since a switch would cancel the job in flight — each picks up a changed unit, including a new `extraPackages` PATH, when its current job ends | <https://mynixos.com/search?q=services.github-runners> |
 | `deptui-agent` | `enable`, `watches.<name>` (`repo`, `branch`/`tag`, `interval`/`cron`, `hosts.<node>` flag sets), `settings`, `listen.{enable,address,port}`, `openFirewall`, `gitCryptKeyFile`, `secrets.{listenToken,gitCryptKey}`, `groupMembers`, `addToSystemPackages` | unattended deploy-rs runner (wraps `inputs.deptui.nixosModules.deptui-agent`); polls watched repos with `git ls-remote` and deploys from a private clone; runs as its own system user whose self-generated ssh public key sits in `ssh.authorizedKeys`; a watch that sets `git_crypt_key_file = gitCryptKeyFile` gets the base64 `secrets.gitCryptKey` sops secret decoded there at activation; the optional TCP listener exposes only bearer-token-gated kick/status for CI; control socket is group-gated — `groupMembers` grants `deptui-agent status`/`kick` without sudo | <https://github.com/jdguillot/deptui> |
 | `sops` | `enable` (default on), `deployUserAgeKey` | wraps `sops-nix` over `secrets/secrets.yaml`, decrypting with the host SSH key; can derive a user age key from it | <https://github.com/Mic92/sops-nix> |
-| `proxmox` | `enable`, `ipAddress`, `publishHostKeys.{enable,knownHostsFile,timeout}` | Proxmox VE via `proxmox-nixos`, plus the wiring a stock Debian node gets from its postinst and a NixOS node does not: root's `known_hosts` linked at the cluster file, and a boot-time oneshot that publishes this node's host keys into it under both hostname and IP; see [Proxmox](#proxmox-proxmox) below | <https://github.com/SaumonNet/proxmox-nixos> |
+| `proxmox` | `enable`, `ipAddress` | Proxmox VE via `proxmox-nixos`, plus the wiring a stock Debian node gets from its postinst and a NixOS node does not: root's `known_hosts` linked at the cluster file, and a boot-time oneshot that publishes this node's host keys into it under both hostname and IP; see [Proxmox](#proxmox-proxmox) below | <https://github.com/SaumonNet/proxmox-nixos> |
 
 #### Immich (`immich`)
 
@@ -513,7 +513,7 @@ boot, keyed under **both** the hostname and `ipAddress`. Both forms matter:
 SSH by IP fails independently of SSH by name, so a name-only entry works
 until something dials the IP — a partial failure that looks intermittent.
 The unit is idempotent (field comparison, not `grep`, since an IP's dots are
-regex wildcards), waits up to `publishHostKeys.timeout` for pmxcfs to mount
+regex wildcards), waits up to 180 seconds for pmxcfs to mount
 and the node to become quorate, and exits 0 rather than failing a boot that
 never reaches quorum.
 
