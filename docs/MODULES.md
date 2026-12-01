@@ -551,7 +551,7 @@ N copies of the weights resident on one GPU.
 | `ai.ollama` | `enable`, `models`, `derivedModels`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
 | `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
-| `searxng` | `enable`, `package`, `listen`, `port`, `baseUrl`, `jsonApi`, `limiter`, `openFirewall`, `exposeToContainers`, `secretKeyFile`, `settings` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
+| `searxng` | `enable`, `port`, `baseUrl`, `openFirewall`, `exposeToContainers`, `secretKeyFile` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
 | `ai.comfyui` | `enable`, `modelsDir`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
 | `ai.comfyui.server` | `enable`, `bind`, `port`, `cliArgs`, `dataDir`, `userDataDir`, `user`, `group` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
 | `ai.comfyui.openaiApi` | `enable`, `comfyuiUrl`, `listen`, `port`, `workflows`, `freeAfterRun`, `timeout`, `exposeToContainers` | translates `/v1/images/generations` to a ComfyUI workflow run, so image clients can use ComfyUI as a model | <https://docs.comfy.org/development/comfyui-server/comms_routes> |
@@ -800,8 +800,9 @@ down with it, and its `settings.yml` comes from upstream's source tree plus a
 named volume rather than from this repo. Running one natively inverts that --
 search is a service, and Odysseus is a client of it (`bundledSearxng = false`).
 
-**`jsonApi` is the setting that matters.** Upstream serves `formats: [html]`
-only, and every programmatic client needs `json`. Get it wrong and the failure
+**The JSON format is the setting that matters**, so the module always serves
+`formats: [html, json]`. Upstream serves `[html]` only, and every
+programmatic client needs `json`. Get it wrong and the failure
 is silent in the worst way: the web UI keeps working perfectly while API callers
 get a bare 403. This one line is the entire reason Odysseus ships a custom
 `settings.yml` with its bundled container.
@@ -821,11 +822,11 @@ into the OpenSearch descriptor -- what makes "add to browser search engines"
 work -- and into image-proxy links; left unset those point at localhost and only
 resolve on the host itself.
 
-`limiter` (rate limiting and bot detection, which pulls in a local Redis) is off
-by default and should usually stay off here. It exists to keep scrapers off a
-*public* instance and cannot tell them apart from your own API clients, so
-turning it on without adding those clients to the limiter's pass list is the
-normal way JSON search starts returning 429 to Odysseus.
+The limiter (rate limiting and bot detection, which pulls in a local Redis) is
+off. It exists to keep scrapers off a *public* instance and cannot tell them
+apart from your own API clients, so turning it on without adding those clients
+to its pass list is the normal way JSON search starts returning 429 to
+Odysseus.
 
 The `server.secret_key` signs session cookies and must not go in the
 world-readable store. `secretKeyFile` takes a SOPS-managed environment file

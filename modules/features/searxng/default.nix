@@ -17,7 +17,7 @@ let
 
   # Loopback unless something off-box must reach it; a container can never
   # use the host's loopback.
-  listenHost = if (cfg.openFirewall || cfg.exposeToContainers) then "0.0.0.0" else cfg.listen;
+  listenHost = if (cfg.openFirewall || cfg.exposeToContainers) then "0.0.0.0" else "127.0.0.1";
 
   # Not in the world-readable store: this key signs session cookies.
   generatedSecretFile = "/var/lib/searxng/secret-key.env";
@@ -32,33 +32,29 @@ let
       inherit (cfg) port;
       # Expanded by envsubst in searx-init.service, out of `secretFile`.
       secret_key = "$SEARXNG_SECRET_KEY";
-      limiter = cfg.limiter;
+      # Off: bot detection is built for public instances and 429s our own
+      # API clients unless they are on its pass list.
+      limiter = false;
     }
     // lib.optionalAttrs (cfg.baseUrl != null) { base_url = cfg.baseUrl; };
 
     # json is what makes this an API; without it programmatic clients
     # (Odysseus included) get bare 403s.
-    search.formats = [ "html" ] ++ lib.optional cfg.jsonApi "json";
+    search.formats = [
+      "html"
+      "json"
+    ];
   };
 in
 {
   options.cyberfighter.features.searxng = {
     enable = lib.mkEnableOption "SearXNG metasearch engine";
 
-    package = lib.mkPackageOption pkgs "searxng" { };
-
-    listen = lib.mkOption {
-      type = lib.types.str;
-      default = "127.0.0.1";
-      description = "Bind address, when `openFirewall` and `exposeToContainers` are off.";
-    };
-
     port = lib.mkOption {
       type = lib.types.port;
       default = 8080;
       description = ''
-        Listen port. Both the web UI and, with `jsonApi`, the JSON search API
-        are served here.
+        Listen port. Both the web UI and the JSON search API are served here.
 
         Note the clash: Odysseus' bundled SearXNG publishes 127.0.0.1:8080. Set
         `ai.odysseus.bundledSearxng = false` -- which is the point of running
@@ -77,33 +73,6 @@ in
         into the OpenSearch descriptor -- the thing that makes "add to browser
         search engines" work -- and into image-proxy links. Left null, those
         come out pointing at localhost and only work on the host itself.
-      '';
-    };
-
-    jsonApi = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Serve `search.formats = [html, json]`.
-
-        Required by every programmatic client, `ai.odysseus` included. Turning
-        it off is the failure that looks like a broken search engine: the UI
-        keeps working and API callers get 403 with no useful error.
-      '';
-    };
-
-    limiter = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = ''
-        Rate limiting and bot detection (`server.limiter`), which pulls in a
-        local Redis via `services.searx.redisCreateLocally`.
-
-        Off by default, and deliberately so on a LAN instance: the bot
-        detection is built to stop scrapers hitting a *public* instance, and it
-        does not distinguish them from your own API clients. Enabling it
-        without adding those clients to the limiter's pass list is the usual
-        way JSON search starts returning 429 to Odysseus.
       '';
     };
 
@@ -146,19 +115,6 @@ in
         machine gets a new one.
       '';
     };
-
-    settings = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      example = {
-        general.instance_name = "search";
-        ui.default_theme = "simple";
-      };
-      description = ''
-        Extra SearXNG settings, merged recursively over the ones set above.
-        Passed through to `services.searx.settings`.
-      '';
-    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -166,16 +122,15 @@ in
       {
         services.searx = {
           enable = true;
-          inherit (cfg) package openFirewall;
+          inherit (cfg) openFirewall;
 
           # Built-in server; upstream calls uWSGI unnecessary below public
           # scale. Tradeoff: it logs every query.
           configureUwsgi = false;
 
-          redisCreateLocally = cfg.limiter;
           environmentFile = secretFile;
 
-          settings = lib.recursiveUpdate baseSettings cfg.settings;
+          settings = baseSettings;
         };
       }
 
