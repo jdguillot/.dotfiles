@@ -13,12 +13,20 @@ let
 
   runtimeEnv = "/run/pinchflat/env";
 
+  # Bound at /config (SQLite DB, yt-dlp config, cookies). Local disk;
+  # snapshotted before every start.
+  stateDir = "/var/lib/pinchflat";
+  # Bound at /staging, where downloads complete before moving to
+  # downloadsDir. Local disk, outside the snapshotted state.
+  stagingDir = "/var/cache/pinchflat";
+
   composeYaml = pkgs.replaceVars ./compose.yaml {
     TZ = config.time.timeZone;
-    STATE_DIR = cfg.stateDir;
-    STAGING_DIR = cfg.stagingDir;
+    STATE_DIR = stateDir;
+    STAGING_DIR = stagingDir;
     DOWNLOADS_DIR = cfg.downloadsDir;
-    MEMORY = cfg.memory;
+    # yt-dlp workers and ffmpeg merges.
+    MEMORY = "2g";
     NETWORK = traefikCfg.network;
   };
 
@@ -46,28 +54,10 @@ in
       description = "Hostname traefik routes to the UI; the only way in, as no port is published. The DNS record is yours to create.";
     };
 
-    stateDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/pinchflat";
-      description = "Bound at /config (SQLite DB, yt-dlp config, cookies). Local disk; snapshotted before every start.";
-    };
-
-    stagingDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/cache/pinchflat";
-      description = "Bound at /staging, where downloads complete before moving to downloadsDir. Local disk, outside the snapshotted stateDir.";
-    };
-
     downloadsDir = lib.mkOption {
       type = lib.types.str;
       example = "/mnt/media/downloads";
       description = "Bound at /downloads, the media library; the unit requires this mount. The container writes as root.";
-    };
-
-    memory = lib.mkOption {
-      type = lib.types.str;
-      default = "2g";
-      description = "Container memory limit (yt-dlp workers and ffmpeg merges).";
     };
 
     secrets = {
@@ -103,8 +93,8 @@ in
     ];
 
     systemd.tmpfiles.rules = [
-      "v ${cfg.stateDir} 0700 root root -"
-      "d ${cfg.stagingDir} 0700 root root -"
+      "v ${stateDir} 0700 root root -"
+      "d ${stagingDir} 0700 root root -"
     ];
 
     environment.etc."pinchflat/compose.yaml".source = composeYaml;
@@ -126,7 +116,7 @@ in
       networks = [ traefikCfg.network ];
       prepare = lib.mkIf loginEnabled prepare;
       runtimeDirectory = lib.mkIf loginEnabled "pinchflat";
-      snapshot.dir = cfg.stateDir;
+      snapshot.dir = stateDir;
       restartTriggers = [ composeYaml ] ++ lib.optional loginEnabled loginOverride;
     };
 
