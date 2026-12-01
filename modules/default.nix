@@ -20,7 +20,6 @@
     ./features/sound/default.nix
     ./features/fonts/default.nix
     ./features/networking/default.nix
-    ./features/printing/default.nix
     ./features/ssh/default.nix
     ./features/sops/default.nix
     ./features/graphics/default.nix

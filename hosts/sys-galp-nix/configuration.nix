@@ -40,7 +40,6 @@
 
       ssh.enable = true;
       fonts.enable = true;
-      printing.enable = true;
 
       bluetooth.enable = true;
 
@@ -79,6 +78,7 @@
   '';
 
   virtualisation.waydroid.enable = true;
+  services.printing.enable = true;
 
   # Plasma turns fwupd on for Discover. Secure Boot is off here so the dbx
   # revocation list is inert, and this coreboot NVRAM cannot fit a larger one
