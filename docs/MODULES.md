@@ -268,7 +268,7 @@ Example:
 | `compose` | `projects.<name>` (`files`, `networks`, `envFile`, `prepare`, `runtimeDirectory`, `timeout`, `extraUpFlags`, `restartTriggers`, `snapshot.{dir,days}`) | shared scaffolding for compose projects as boot-time systemd oneshots — owns the unit ordering/lifecycle invariants and a `<name>-compose` day-2 wrapper; traefik, litellm, comfyui, immich, odysseus, and paperclip declare their projects through it. With `snapshot.dir` set, a read-only btrfs snapshot of that directory is taken before every start (after `down`, so the data is quiescent) and kept `snapshot.days` days beside it in `<dir>.snapshots`: the manual rollback for an image bump whose migration went wrong (see [Immich](#immich-immich), "Rollback"); the directory has to be a subvolume (`v` tmpfiles rule), and elsewhere the step only logs. systemd owns project lifecycle end to end: containers carry `restart: "no"` so docker never restores a project at boot behind the unit's back (which would race `ExecStartPre` and start containers before secrets are staged), and `PartOf=docker.service` brings projects back with the daemon since `Requires=` propagates stop but not restart. With the NVIDIA container toolkit enabled, every project also orders after `nvidia-container-toolkit-cdi-generator.service`: a driver change restarts the generator but not docker, and a GPU project restarted in the same switch would otherwise fail with `unresolvable CDI devices` while the spec is rewritten. Units retry on failure (`on-failure`, 30s, bounded by a 5-in-600s start limit): a project that builds or pulls needs a registry, and no ordering edge expresses “the internet is up”. Trade-off of `restart: "no"`: nothing restarts a container that crashes while the unit sits `active` — docker's policy used to cover that, and now does not | <https://docs.docker.com/compose/> |
 | `traefik` | `enable`, `dnsDomain`, `email`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
 | `attic` | `enable`, `port`, `apiEndpoint`, `localPath`, `retentionPeriod`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership; one sops env file carries the RS256 JWT secret; pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
-| `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `stateDir`, `storageTemplate`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,modelTtl,ocr,local.{enable,device,memory}}`, `memory.{server,database}`, `tailnetService.{enable,name}`, `secrets.envSecret`, `mlServer.{enable,device,port,bind,allowedClients,memory,stateDir}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
+| `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,ocr,local.device}`, `memory.server`, `tailnetService.enable`, `secrets.envSecret`, `mlServer.{enable,allowedClients}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
 | `frigate` | `enable`, `configFile`, `mediaDir`, `renderDevice`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `secrets.{envSecret,sopsFile}` | NVR with object detection as a compose project whose only interface is a macvlan on the camera VLAN, so the router, not this host, decides who reaches it (traefik included, via a `url` route to the authenticated port 8971); `config.yml` is a host-local seed copied in once, then owned by Frigate; see [Frigate](#frigate-frigate) below | <https://docs.frigate.video/> |
 | `pinchflat` | `enable`, `publicHost`, `downloadsDir`, `secrets.{envSecret,sopsFile}` | Pinchflat-ngx (a maintained fork of Pinchflat) YouTube downloader as a compose project on traefik's network with no published port, so the `routes.pinchflat` docker route is the only way in; there is no login unless `secrets.envSecret` names a sops dotenv with `BASIC_AUTH_USERNAME`/`BASIC_AUTH_PASSWORD` (the app's only auth source: it has no UI for accounts), so leave it null only where everyone who can reach the hostname may control the app. The SQLite database stays on local disk in `/var/lib/pinchflat` (snapshotted before every start; upstream warns WAL is unreliable on NFS); downloads complete in the local `/var/cache/pinchflat` and move to `downloadsDir`, a NAS mount the unit requires, as a whole set. CalVer image tags, so the bump hint widens `pattern=` like paperclip's | <https://github.com/TheBadFella/Pinchflat-NGX/wiki> |
 | `github-runner` | `enable`, `url`, `count`, `extraPackages`, `extraGroups`, `secrets.token`, `tokenFile` | native self-hosted GitHub Actions runner (`services.github-runners`); jobs share the host's `/nix/store` and nix-daemon, so there is no per-job disk budget; always ephemeral since the repo is public — pair with "Require approval for all outside collaborators"; ephemeral runners are exempt from restart-on-switch (`restartIfChanged = false`), since a switch would cancel the job in flight — each picks up a changed unit, including a new `extraPackages` PATH, when its current job ends | <https://mynixos.com/search?q=services.github-runners> |
@@ -293,9 +293,9 @@ then, with the storage template on, moves them to
 | --- | --- | --- |
 | `/data` | `dataDir` (NAS export) | staging, profile pictures, DB dumps, the `library/` root |
 | `/data/library/<label>` | `libraries.<label>` (one NAS export per user) | that user's originals, on their own export |
-| `/data/thumbs`, `/data/encoded-video` | `stateDir` (local disk) | regenerable, latency-sensitive |
-| Postgres data | `stateDir/postgres` (local disk) | upstream does not support Postgres on NFS |
-| Job queue (Valkey) | `stateDir/redis` (local disk) | pending jobs survive a container recreate; upstream's compose has no volume here and loses the queue on every `down`/deploy |
+| `/data/thumbs`, `/data/encoded-video` | `/var/lib/immich` (local disk) | regenerable, latency-sensitive |
+| Postgres data | `/var/lib/immich/postgres` (local disk) | upstream does not support Postgres on NFS |
+| Job queue (Valkey) | `/var/lib/immich/redis` (local disk) | pending jobs survive a container recreate; upstream's compose has no volume here and loses the queue on every `down`/deploy |
 
 A per-user mount is a separate filesystem, so the staging-to-library move
 fails with `EXDEV` and Immich falls back to copy-verify-delete: every upload
@@ -316,8 +316,8 @@ the example) and the module orders the compose unit after them with
   before that user uploads anything. The label is a path component of every
   stored file and cannot change later.
 - The storage template is on from the first start (the module's config
-  file). Change `storageTemplate` later only together with the "Storage
-  Template Migration" job.
+  file, `{{y}}/{{y}}-{{MM}}/{{filename}}`). Change it later only together
+  with the "Storage Template Migration" job.
 - Immich owns the files it writes: a delete in Immich deletes on the NAS
   once the trash window (30 days) passes, and deleting a user deletes that
   user's folder contents.
@@ -363,11 +363,10 @@ policy needs a grant to `svc:<name>` on port 443 plus approval of the host
 `publicHost`, which resolves only on the LAN.
 
 **Machine learning.** `machineLearning.urls` lists remote ML servers in
-order; the local container (default on) is appended last as the fallback and
-capped by `machineLearning.local.memory`, with models unloading after
-`modelTtl` seconds idle. A GPU host runs the standalone role:
-`immich.mlServer.enable` with `device = "cuda"` and `allowedClients` set to
-the server's IP. Published container ports bypass the NixOS INPUT chain, so
+order; the local container is appended last as the fallback, capped at 3g,
+with models unloading after 300 seconds idle. A GPU host runs the standalone
+role (CUDA image, port 3003): `immich.mlServer.enable` with `allowedClients`
+set to the server's IP. Published container ports bypass the NixOS INPUT chain, so
 the allowlist is an iptables chain hooked into `DOCKER-USER`. Remote ML does
 smart search, face detection and OCR; face *recognition* (clustering) always
 runs in the server. The ML image must match the server version, which is why
@@ -415,8 +414,8 @@ v3 with those notes and a before-deploying note in the pull request
 it when upstream's own compose file does, because the server refuses an
 extension version outside its range and updates the extension one way.
 
-**Rollback.** The compose unit snapshots `stateDir` read-only before every
-start, after the previous `down`, into `stateDir.snapshots/<timestamp>`
+**Rollback.** The compose unit snapshots `/var/lib/immich` read-only before every
+start, after the previous `down`, into `/var/lib/immich.snapshots/<timestamp>`
 (kept 14 days). When a bump goes wrong:
 
 ```bash
@@ -427,12 +426,12 @@ sudo btrfs subvolume snapshot /var/lib/immich.snapshots/<timestamp> /var/lib/imm
 ```
 
 Reverting in git is the durable half; the deploy agent would otherwise
-redeploy the new tag on its next poll. `stateDir` has to be a btrfs
+redeploy the new tag on its next poll. `/var/lib/immich` has to be a btrfs
 subvolume for any of this: the tmpfiles rule creates one on a fresh host,
 and an existing directory is converted once, with the unit stopped, by
 moving it aside, creating the subvolume, and moving the contents back.
 
-**Recovery.** `stateDir/postgres` is the only state a rebuild cannot
+**Recovery.** `/var/lib/immich/postgres` is the only state a rebuild cannot
 recreate. Restore per <https://docs.immich.app/administration/backup-and-restore>
 from the newest dump in `dataDir/backups`, with the same `version`.
 

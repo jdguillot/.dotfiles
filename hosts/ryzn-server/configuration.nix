@@ -415,7 +415,6 @@
       # that host may reach the (unauthenticated) port.
       immich.mlServer = {
         enable = true;
-        device = "cuda";
         allowedClients = [ "192.168.101.39" ];
       };
 

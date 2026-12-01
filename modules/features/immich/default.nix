@@ -25,12 +25,23 @@ let
   runtimeEnv = "/run/immich/env";
   etcDir = "/etc/immich";
 
+  # Local disk: postgres/ (unsupported on NFS upstream), redis/ (the job
+  # queue), thumbs/, encoded-video/ and the ML model cache. Only postgres/ is
+  # state a rebuild cannot recreate; the nightly dump in dataDir/backups
+  # covers it.
+  stateDir = "/var/lib/immich";
+  # Model cache of the standalone ML role; re-downloaded if lost.
+  mlServerStateDir = "/var/lib/immich-ml";
+  # The ML API has no auth: mlServer.allowedClients is what scopes the port.
+  mlServerPort = 3003;
+  # Service name without `svc:`; also the first label of its ts.net hostname.
+  tailnetServiceName = "immich";
+
   localMl = cfg.machineLearning.local;
   mlImageTag = device: cfg.version + lib.optionalString (device != "cpu") "-${device}";
 
   # The local container is the last resort after every remote URL.
-  mlUrls =
-    cfg.machineLearning.urls ++ lib.optional localMl.enable "http://immich-machine-learning:3003";
+  mlUrls = cfg.machineLearning.urls ++ [ "http://immich-machine-learning:3003" ];
 
   # Upstream's transcoding fragment names the QSV service `quicksync`, but
   # the ffmpeg setting is `qsv`.
@@ -46,11 +57,11 @@ let
   composeYaml = pkgs.replaceVars ./compose.yaml {
     NETWORK = traefikCfg.network;
     DATA_DIR = cfg.dataDir;
-    STATE_DIR = cfg.stateDir;
+    STATE_DIR = stateDir;
     TZ = config.time.timeZone;
     TRANSCODE_DEVICE = cfg.transcoding;
     SERVER_MEM = cfg.memory.server;
-    DB_MEM = cfg.memory.database;
+    DB_MEM = "1g";
   };
 
   mlComposeYaml =
@@ -64,21 +75,26 @@ let
       ML_DEVICE = device;
       ML_MEM = memory;
       ML_CACHE_DIR = cacheDir;
-      ML_MODEL_TTL = toString cfg.machineLearning.modelTtl;
+      # Seconds an idle model stays in memory before unloading.
+      ML_MODEL_TTL = "300";
     };
 
   localMlComposeYaml = mlComposeYaml {
-    inherit (localMl) device memory;
-    cacheDir = "${cfg.stateDir}/model-cache";
+    inherit (localMl) device;
+    memory = "3g";
+    cacheDir = "${stateDir}/model-cache";
   };
   mlServerComposeYaml = mlComposeYaml {
-    inherit (cfg.mlServer) device memory;
-    cacheDir = cfg.mlServer.stateDir;
+    device = "cuda";
+    memory = "8g";
+    cacheDir = mlServerStateDir;
   };
 
   configYaml = pkgs.replaceVars ./immich-config.yaml {
     PUBLIC_HOST = cfg.publicHost;
-    STORAGE_TEMPLATE = cfg.storageTemplate;
+    # Under library/<label>/; changing it later needs the Storage Template
+    # Migration job.
+    STORAGE_TEMPLATE = "{{y}}/{{y}}-{{MM}}/{{filename}}";
     ML_URLS = builtins.toJSON mlUrls;
     OCR_ENABLED = lib.boolToString cfg.machineLearning.ocr;
     FFMPEG_ACCEL = ffmpegAccel;
@@ -103,7 +119,7 @@ let
   mlPublishOverride = pkgs.writeText "immich-ml-publish.yaml" (
     builtins.toJSON {
       services.immich-machine-learning.ports = [
-        "${cfg.mlServer.bind}:${toString cfg.mlServer.port}:3003"
+        "0.0.0.0:${toString mlServerPort}:3003"
       ];
     }
   );
@@ -123,7 +139,7 @@ let
   # consults first in FORWARD. --ctorigdstport matches the pre-DNAT port;
   # --ctdir ORIGINAL keeps replies (container -> client) out of the check.
   mlAclChain = "immich-ml-acl";
-  mlAclRule = "-p tcp -m conntrack --ctdir ORIGINAL --ctorigdstport ${toString cfg.mlServer.port} -j ${mlAclChain}";
+  mlAclRule = "-p tcp -m conntrack --ctdir ORIGINAL --ctorigdstport ${toString mlServerPort} -j ${mlAclChain}";
 in
 {
   options.cyberfighter.features.immich = {
@@ -163,11 +179,6 @@ in
         tagged, and the service needs a grant and host approval in the
         tailnet policy
       '';
-      name = lib.mkOption {
-        type = lib.types.strMatching "[a-z0-9-]+";
-        default = "immich";
-        description = "Service name, without the `svc:` prefix; also the first label of its ts.net hostname.";
-      };
     };
 
     dataDir = lib.mkOption {
@@ -194,18 +205,6 @@ in
         `mapall` on the NAS gives the files that user's uid. The label is
         part of every stored path, so it cannot change afterwards.
       '';
-    };
-
-    stateDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/immich";
-      description = "Local disk for postgres/ (unsupported on NFS upstream), redis/ (the job queue, so a container recreate keeps pending jobs), thumbs/, encoded-video/ and the ML model cache. Only postgres/ is state a rebuild cannot recreate; the nightly dump in dataDir/backups covers it.";
-    };
-
-    storageTemplate = lib.mkOption {
-      type = lib.types.str;
-      default = "{{y}}/{{y}}-{{MM}}/{{filename}}";
-      description = "Path template under library/<label>/ (https://docs.immich.app/administration/storage-template). Changing it later needs the Storage Template Migration job.";
     };
 
     transcoding = lib.mkOption {
@@ -246,13 +245,7 @@ in
         type = lib.types.listOf lib.types.str;
         default = [ ];
         example = [ "http://192.168.1.20:3003" ];
-        description = "Remote ML servers (an `mlServer` host elsewhere), tried in order; the local container, if enabled, comes after them. Remote ML covers smart search, face detection and OCR; facial recognition always runs in the server.";
-      };
-
-      modelTtl = lib.mkOption {
-        type = lib.types.int;
-        default = 300;
-        description = "Seconds an idle ML model stays in memory before unloading (MACHINE_LEARNING_MODEL_TTL), for every ML container this module runs.";
+        description = "Remote ML servers (an `mlServer` host elsewhere), tried in order; the local container comes after them. Remote ML covers smart search, face detection and OCR; facial recognition always runs in the server.";
       };
 
       ocr = lib.mkOption {
@@ -262,12 +255,6 @@ in
       };
 
       local = {
-        enable = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = "Run the ML container next to the server. Off only when every job may fail while the remote servers are down.";
-        };
-
         device = lib.mkOption {
           type = lib.types.enum [
             "cpu"
@@ -278,12 +265,6 @@ in
           default = "cpu";
           description = "Accelerator: selects the image tag suffix and the service in the vendored hwaccel.ml.yml. openvino passes /dev/dri; cuda needs graphics.nvidia.containerToolkit.";
         };
-
-        memory = lib.mkOption {
-          type = lib.types.str;
-          default = "3g";
-          description = "cgroup memory limit for the local ML container; models load on demand and unload after `modelTtl`.";
-        };
       };
     };
 
@@ -292,12 +273,6 @@ in
         type = lib.types.str;
         default = "2g";
         description = "cgroup memory limit for the server container.";
-      };
-
-      database = lib.mkOption {
-        type = lib.types.str;
-        default = "1g";
-        description = "cgroup memory limit for Postgres.";
       };
     };
 
@@ -318,46 +293,11 @@ in
     mlServer = {
       enable = lib.mkEnableOption "standalone Immich machine-learning container for an Immich server on another host";
 
-      device = lib.mkOption {
-        type = lib.types.enum [
-          "cpu"
-          "openvino"
-          "cuda"
-          "rocm"
-        ];
-        default = "cuda";
-        description = "Accelerator, as for machineLearning.local.device.";
-      };
-
-      port = lib.mkOption {
-        type = lib.types.port;
-        default = 3003;
-        description = "Published port; the server lists http://<this host>:<port> in machineLearning.urls.";
-      };
-
-      bind = lib.mkOption {
-        type = lib.types.str;
-        default = "0.0.0.0";
-        description = "Address the port is published on. The ML API has no auth: leave the default only together with `allowedClients`.";
-      };
-
       allowedClients = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [ ];
         example = [ "192.168.1.10" ];
-        description = "Source addresses (or CIDRs) allowed to reach the published port; everything else is dropped in DOCKER-USER. Empty leaves the port open to whatever `bind` exposes.";
-      };
-
-      memory = lib.mkOption {
-        type = lib.types.str;
-        default = "8g";
-        description = "cgroup memory limit for the ML container.";
-      };
-
-      stateDir = lib.mkOption {
-        type = lib.types.str;
-        default = "/var/lib/immich-ml";
-        description = "Model cache; re-downloaded if lost.";
+        description = "Source addresses (or CIDRs) allowed to reach the published port; everything else is dropped in DOCKER-USER. The ML API has no auth and the port is published on 0.0.0.0, so empty leaves it open to every network the host is on.";
       };
     };
   };
@@ -372,9 +312,9 @@ in
         {
           assertion =
             !(
-              (cfg.enable && localMl.enable && localMl.device == "cuda")
+              (cfg.enable && localMl.device == "cuda")
               || (cfg.enable && cfg.transcoding == "nvenc")
-              || (cfg.mlServer.enable && cfg.mlServer.device == "cuda")
+              || cfg.mlServer.enable
             )
             || config.cyberfighter.features.graphics.nvidia.containerToolkit;
           message = "cyberfighter.features.immich: cuda/nvenc need cyberfighter.features.graphics.nvidia.containerToolkit = true (the compose files use CDI).";
@@ -420,13 +360,13 @@ in
       # every activation, and a running Postgres with a root-owned data
       # directory PANICs on its next WAL segment.
       systemd.tmpfiles.rules = [
-        "v ${cfg.stateDir} 0750 root root -"
-        "d ${cfg.stateDir}/postgres 0700 - - -"
-        "h ${cfg.stateDir}/postgres - - - - +C"
-        "d ${cfg.stateDir}/redis 0755 - - -"
-        "d ${cfg.stateDir}/thumbs 0755 root root -"
-        "d ${cfg.stateDir}/encoded-video 0755 root root -"
-        "d ${cfg.stateDir}/model-cache 0755 root root -"
+        "v ${stateDir} 0750 root root -"
+        "d ${stateDir}/postgres 0700 - - -"
+        "h ${stateDir}/postgres - - - - +C"
+        "d ${stateDir}/redis 0755 - - -"
+        "d ${stateDir}/thumbs 0755 root root -"
+        "d ${stateDir}/encoded-video 0755 root root -"
+        "d ${stateDir}/model-cache 0755 root root -"
       ];
 
       # Store symlinks resolved at container-create; restartTriggers
@@ -434,8 +374,6 @@ in
       environment.etc = {
         "immich/compose.yaml".source = composeYaml;
         "immich/immich-config.yaml".source = configYaml;
-      }
-      // lib.optionalAttrs localMl.enable {
         "immich/compose-ml.yaml".source = localMlComposeYaml;
       };
 
@@ -454,12 +392,12 @@ in
       # backend, and traefik's default cert on 127.0.0.1 is self-signed.
       cyberfighter.features.traefik.dynamicFiles = lib.mkIf cfg.tailnetService.enable {
         "immich-tailnet.toml" = pkgs.replaceVars ./traefik-tailnet.toml {
-          SERVICE = cfg.tailnetService.name;
+          SERVICE = tailnetServiceName;
         };
       };
       services.tailscale.serve = lib.mkIf cfg.tailnetService.enable {
         enable = true;
-        services.${cfg.tailnetService.name} = {
+        services.${tailnetServiceName} = {
           endpoints."tcp:443" = "https+insecure://127.0.0.1:443";
           advertised = true;
         };
@@ -469,9 +407,7 @@ in
         description = "Immich photo library (docker compose)";
         files = [
           "${etcDir}/compose.yaml"
-        ]
-        ++ lib.optional localMl.enable "${etcDir}/compose-ml.yaml"
-        ++ [
+          "${etcDir}/compose-ml.yaml"
           "${librariesOverride}"
           "${traefikCfg.routeLabelFiles.immich}"
         ];
@@ -481,7 +417,7 @@ in
         runtimeDirectory = "immich";
         # Postgres, the job queue and the regenerable caches; the originals
         # on the NAS are never rewritten by an upgrade.
-        snapshot.dir = cfg.stateDir;
+        snapshot.dir = stateDir;
         # First start pulls four images, the ML one being ~2 GB.
         timeout = "20min";
         restartTriggers = [
@@ -514,7 +450,7 @@ in
       ];
 
       systemd.tmpfiles.rules = [
-        "d ${cfg.mlServer.stateDir} 0755 root root -"
+        "d ${mlServerStateDir} 0755 root root -"
       ];
 
       environment.etc."immich/compose-ml.yaml".source = mlServerComposeYaml;
