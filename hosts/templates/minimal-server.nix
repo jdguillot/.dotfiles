@@ -19,11 +19,7 @@
     };
 
     features = {
-      ssh = {
-        enable = true;
-        passwordAuth = false; # Key-only authentication
-        permitRootLogin = "no";
-      };
+      ssh.enable = true;
 
       docker.enable = true;
       tailscale.enable = true;
@@ -33,5 +29,11 @@
         defaultSopsFile = ../../secrets/secrets.yaml;
       };
     };
+  };
+
+  # Key-only authentication.
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "no";
   };
 }

@@ -45,12 +45,7 @@ in
         ipAddress = "192.168.101.39";
       };
 
-      ssh = {
-        enable = true;
-        passwordAuth = false; # Key-only authentication
-        permitRootLogin = "yes";
-        additionalRootKeys = proxmoxKeys;
-      };
+      ssh.enable = true;
 
       docker.enable = true;
       tailscale = {
@@ -412,7 +407,12 @@ in
       '';
     };
 
+  # After the fleet's own root key, which the ssh module lists.
+  users.users.root.openssh.authorizedKeys.keys = lib.mkAfter proxmoxKeys;
+
   services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "yes";
     AcceptEnv = lib.mkForce [
       "LANG"
       "LC_*"

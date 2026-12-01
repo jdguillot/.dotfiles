@@ -20,52 +20,20 @@ in
 {
   options.cyberfighter.features.ssh = {
     enable = lib.mkEnableOption "OpenSSH server";
-
-    ports = lib.mkOption {
-      type = lib.types.listOf lib.types.int;
-      default = [ 22 ];
-      description = "SSH ports to listen on";
-    };
-
-    passwordAuth = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Allow password authentication";
-    };
-
-    permitRootLogin = lib.mkOption {
-      type = lib.types.str;
-      default = "prohibit-password";
-      description = "Root login setting";
-    };
-
-    additionalAuthorizedKeys = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "SSH public keys authorized to log in as primary system user";
-    };
-
-    additionalRootKeys = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "SSH public keys authorized to log in as root, added to the built-in root keys";
-    };
   };
 
   config = lib.mkIf cfg.enable {
-    users.users.root.openssh.authorizedKeys.keys = rootAuthorizedKeys ++ cfg.additionalRootKeys;
-    users.users.${systemUser}.openssh.authorizedKeys.keys =
-      standardAuthorizedKeys ++ cfg.additionalAuthorizedKeys;
+    users.users.root.openssh.authorizedKeys.keys = rootAuthorizedKeys;
+    users.users.${systemUser}.openssh.authorizedKeys.keys = standardAuthorizedKeys;
 
     services.openssh = {
       enable = true;
-      ports = cfg.ports;
       settings = {
-        PasswordAuthentication = cfg.passwordAuth;
+        PasswordAuthentication = lib.mkDefault true;
         AllowUsers = null;
         UseDns = true;
         X11Forwarding = false;
-        PermitRootLogin = cfg.permitRootLogin;
+        PermitRootLogin = lib.mkDefault "prohibit-password";
       };
     };
   };

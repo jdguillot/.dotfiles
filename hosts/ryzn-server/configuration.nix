@@ -39,11 +39,7 @@
         firefox = true;
       };
 
-      ssh = {
-        enable = true;
-        passwordAuth = true;
-        permitRootLogin = "no";
-      };
+      ssh.enable = true;
 
       graphics = {
         enable = true;
@@ -464,6 +460,8 @@
 
     };
   };
+
+  services.openssh.settings.PermitRootLogin = "no";
 
   # CI builds every host into this store; collect mid-build rather than
   # run the disk out. Only dead store paths are reclaimable.

@@ -251,7 +251,7 @@ Example:
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
 | `networking` | `networkmanager`, `resolved` | NetworkManager enablement, plus the DNS backend. `resolved` defaults to `networkmanager` and switches resolution to systemd-resolved instead of NetworkManager writing `/etc/resolv.conf` through openresolv (upstream's resolved module points NetworkManager at it and disables resolvconf on its own). Tailscale hosts need this: under openresolv tailscaled claims `resolv.conf` exclusively and forwards non-split queries to a snapshot of the real resolvers that nothing refreshes, so a link flap leaves every public lookup SERVFAILing until tailscaled restarts. `thkpd-pve1` opts out because its Pi-hole container publishes `0.0.0.0:53`, which collides with resolved's stub listener. | <https://mynixos.com/search?q=networking.networkmanager.enable>, <https://mynixos.com/search?q=services.resolved.enable> |
-| `ssh` | `enable`, `ports`, `passwordAuth`, `permitRootLogin`, `authorizedKeys` | OpenSSH server settings | <https://mynixos.com/search?q=services.openssh.enable> |
+| `ssh` | `enable` | OpenSSH server with the fleet's authorized keys for root and the primary user; password auth and `PermitRootLogin = "prohibit-password"` are `mkDefault`, so hosts tighten them through `services.openssh.settings` | <https://mynixos.com/search?q=services.openssh.enable> |
 | `tailscale` | `enable`, `useRoutingFeatures`, `acceptRoutes`, `extraUpFlags` | client and routing flags | <https://mynixos.com/search?q=services.tailscale.enable> |
 | `vpn.pia` | `enable`, `autoStart`, `server`, `port`, `credentialsFile` | PIA/OpenVPN workflow; expects SOPS when credentials are secret-backed | <https://mynixos.com/search?q=services.openvpn.servers> |
 | `kdeconnect` | `enable` | opens TCP+UDP 1714-1764 for KDE Connect. The daemon itself is a per-user thing and comes from the matching Home Manager module — see [HOME-MANAGER.md](HOME-MANAGER.md) | <https://mynixos.com/search?q=programs.kdeconnect.enable> |
@@ -528,12 +528,12 @@ never reaches quorum.
 host-key side; these steps stay manual:
 
 1. Add the host to `hosts/default.nix` and set `cyberfighter.features.proxmox`
-   (`enable`, `ipAddress`) plus `features.ssh.additionalRootKeys` with the
-   other nodes' root keys.
+   (`enable`, `ipAddress`) plus `users.users.root.openssh.authorizedKeys.keys`
+   with the other nodes' root keys.
 2. Deploy, then fill in `system.hostKey` from the generated
    `/etc/ssh/ssh_host_ed25519_key.pub` — chicken-and-egg, the key has to exist
    first. `modules/core/known-hosts` then pins it fleet-wide.
-3. Add this node's root key to the other hosts' `additionalRootKeys`.
+3. Add this node's root key to the other hosts' root authorized keys.
 4. `pvecm add` to join. Check quorum has margin first: the threshold is
    `floor(N/2)+1`, so confirm the cluster stays quorate with this node down.
 5. After the join, confirm every path both ways — each node to each other, by
@@ -1122,16 +1122,17 @@ curl -s http://127.0.0.1:3100/api/health
     # profile and identity default from the host's hosts/default.nix entry
 
     features = {
-      ssh = {
-        enable = true;
-        passwordAuth = false;
-        permitRootLogin = "no";
-      };
-
+      ssh.enable = true;
       docker.enable = true;
       tailscale.enable = true;
       sops.enable = true;
     };
+  };
+
+  # Key-only authentication.
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "no";
   };
 }
 ```

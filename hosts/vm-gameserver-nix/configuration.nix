@@ -31,11 +31,7 @@
     };
 
     features = {
-      ssh = {
-        enable = true;
-        passwordAuth = false;
-        permitRootLogin = "no";
-      };
+      ssh.enable = true;
 
       tailscale.enable = true;
 
@@ -62,6 +58,11 @@
         };
       };
     };
+  };
+
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    PermitRootLogin = "no";
   };
 
   services.playit = {
