@@ -1,0 +1,9 @@
+# Coral USB, merged over compose.yaml when coral.enable is set. The whole
+# bus is bound because the stick re-enumerates after firmware load.
+
+services:
+  frigate:
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+    device_cgroup_rules:
+      - "c 189:* rmw"

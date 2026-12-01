@@ -122,6 +122,10 @@ in
       };
     };
 
+    coral.enable = lib.mkEnableOption ''
+      the Coral USB EdgeTPU (config.yml still needs an `edgetpu` detector)
+    '';
+
     secrets = {
       envSecret = lib.mkOption {
         type = lib.types.str;
@@ -152,13 +156,20 @@ in
       }
     ];
 
+    hardware.coral.usb.enable = lib.mkIf cfg.coral.enable true;
+
     # `v`: a btrfs subvolume, for the snapshot.
     systemd.tmpfiles.rules = [
       "v ${stateDir} 0700 root root -"
       "d ${stateDir}/config 0700 root root -"
     ];
 
-    environment.etc."frigate/compose.yaml".source = composeYaml;
+    environment.etc = {
+      "frigate/compose.yaml".source = composeYaml;
+    }
+    // lib.optionalAttrs cfg.coral.enable {
+      "frigate/compose-coral.yaml".source = ./compose-coral.yaml;
+    };
 
     # Frigate has its own login.
     cyberfighter.features.traefik.routes = lib.mkIf (cfg.publicHost != null) {
@@ -177,6 +188,7 @@ in
       files = [
         "${etcDir}/compose.yaml"
       ]
+      ++ lib.optional cfg.coral.enable "${etcDir}/compose-coral.yaml"
       ++ lib.optional (cfg.network.macAddress != null) "${macOverride}";
       inherit prepare;
       runtimeDirectory = "frigate";
@@ -186,6 +198,7 @@ in
       restartTriggers = [
         composeYaml
       ]
+      ++ lib.optional cfg.coral.enable ./compose-coral.yaml
       ++ lib.optional (cfg.network.macAddress != null) macOverride;
     };
 
