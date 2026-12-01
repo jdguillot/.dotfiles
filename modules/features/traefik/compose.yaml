@@ -11,7 +11,7 @@ services:
   traefik:
     # Pinned to a minor line: a major bump drops config keys (v2 -> v3
     # removed half the headers middleware), and a reboot is not the moment.
-    image: traefik:v3.7
+    image: traefik:v3.8
     container_name: traefik
     # "no", not unless-stopped: docker would otherwise restore this at
     # boot before the unit's ExecStartPre stages secrets into /run.
