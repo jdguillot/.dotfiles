@@ -183,25 +183,24 @@ in
         ];
         wants = [ "network-online.target" ];
 
-        preStart =
-          ''
-            mkdir -p "${configDir}"
+        preStart = ''
+          mkdir -p "${configDir}"
 
-            # Merge template-managed values into live config files while preserving
-            # any extra options the launcher or game may have added at runtime.
-            ${mergeConfigPython}/bin/python ${mergeConfigScript} toml ${./launcher.toml} "${stateDir}/launcher.toml"
-            ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${astroneerSettingsIni} "${configDir}/AstroServerSettings.ini"
-            ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${engineIni} "${configDir}/Engine.ini"
-            chmod 0644 "${stateDir}/launcher.toml" "${configDir}/AstroServerSettings.ini" "${configDir}/Engine.ini"
-          ''
-          + lib.optionalString (effectivePublicIpFile != null) ''
-            TUNNEL_IP=$(cat ${toString effectivePublicIpFile})
-            sed -i "s|^PublicIP=.*|PublicIP=$TUNNEL_IP|" "${configDir}/AstroServerSettings.ini"
-          ''
-          + lib.optionalString (effectiveServerPasswordFile != null) ''
-            SERVER_PASS=$(cat ${toString effectiveServerPasswordFile})
-            sed -i "s|^ServerPassword=.*|ServerPassword=$SERVER_PASS|" "${configDir}/AstroServerSettings.ini"
-          '';
+          # Merge template-managed values into live config files while preserving
+          # any extra options the launcher or game may have added at runtime.
+          ${mergeConfigPython}/bin/python ${mergeConfigScript} toml ${./launcher.toml} "${stateDir}/launcher.toml"
+          ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${astroneerSettingsIni} "${configDir}/AstroServerSettings.ini"
+          ${mergeConfigPython}/bin/python ${mergeConfigScript} ini ${engineIni} "${configDir}/Engine.ini"
+          chmod 0644 "${stateDir}/launcher.toml" "${configDir}/AstroServerSettings.ini" "${configDir}/Engine.ini"
+        ''
+        + lib.optionalString (effectivePublicIpFile != null) ''
+          TUNNEL_IP=$(cat ${toString effectivePublicIpFile})
+          sed -i "s|^PublicIP=.*|PublicIP=$TUNNEL_IP|" "${configDir}/AstroServerSettings.ini"
+        ''
+        + lib.optionalString (effectiveServerPasswordFile != null) ''
+          SERVER_PASS=$(cat ${toString effectiveServerPasswordFile})
+          sed -i "s|^ServerPassword=.*|ServerPassword=$SERVER_PASS|" "${configDir}/AstroServerSettings.ini"
+        '';
 
         serviceConfig = {
           Type = "simple";

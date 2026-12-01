@@ -162,7 +162,9 @@ in
       # nothing private lands in the store or the public repo.
       (lib.mkIf remoteReady {
         programs.opencode.settings.provider = {
-          ollama.options.baseURL = lib.mkForce "{file:${config.sops.secrets."opencode-ollama-base-url".path}}";
+          ollama.options.baseURL = lib.mkForce "{file:${
+            config.sops.secrets."opencode-ollama-base-url".path
+          }}";
           ryzn-remote.options = {
             baseURL = lib.mkForce "{file:${config.sops.secrets."opencode-ryzn-base-url".path}}";
             apiKey = lib.mkForce "{file:${config.sops.secrets."litellm-jonathan".path}}";

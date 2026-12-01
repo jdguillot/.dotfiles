@@ -59,21 +59,23 @@ in
       type = lib.types.submodule {
         options.enable = lib.mkEnableOption "Tailscale serve (expose local services over the tailnet)";
         options.services = lib.mkOption {
-          type = lib.types.attrsOf (lib.types.submodule ({
-            options.endpoints = lib.mkOption {
-              type = lib.types.attrsOf lib.types.str;
-              default = { };
-              description = ''
-                Local port to proxy target, e.g.
-                endpoints."tcp:11434" = "tcp://127.0.0.1:11434".
-              '';
-            };
-            options.advertised = lib.mkOption {
-              type = lib.types.bool;
-              default = true;
-              description = "Advertise the service in the tailnet";
-            };
-          }));
+          type = lib.types.attrsOf (
+            lib.types.submodule ({
+              options.endpoints = lib.mkOption {
+                type = lib.types.attrsOf lib.types.str;
+                default = { };
+                description = ''
+                  Local port to proxy target, e.g.
+                  endpoints."tcp:11434" = "tcp://127.0.0.1:11434".
+                '';
+              };
+              options.advertised = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = "Advertise the service in the tailnet";
+              };
+            })
+          );
           default = { };
           description = "Services to proxy through Tailscale";
         };
@@ -108,15 +110,13 @@ in
           config.sops.secrets.${cfg.secrets.authKey}.path
         else
           null;
-      extraUpFlags =
-        cfg.extraUpFlags
-        ++ [
-          # Always emitted, both values: prefs persist in tailscaled's state,
-          # so omitting a flag leaves a stale pref in place forever. Explicit
-          # values make the next `tailscale up` converge on the config.
-          "--accept-routes=${lib.boolToString cfg.acceptRoutes}"
-          "--accept-dns=${lib.boolToString cfg.acceptDns}"
-        ];
+      extraUpFlags = cfg.extraUpFlags ++ [
+        # Always emitted, both values: prefs persist in tailscaled's state,
+        # so omitting a flag leaves a stale pref in place forever. Explicit
+        # values make the next `tailscale up` converge on the config.
+        "--accept-routes=${lib.boolToString cfg.acceptRoutes}"
+        "--accept-dns=${lib.boolToString cfg.acceptDns}"
+      ];
 
       serve = {
         enable = cfg.serve.enable;

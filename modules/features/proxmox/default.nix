@@ -77,7 +77,10 @@ in
     };
 
     # NFS client support for Proxmox NFS storage
-    boot.supportedFilesystems = [ "nfs" "nfs4" ];
+    boot.supportedFilesystems = [
+      "nfs"
+      "nfs4"
+    ];
     services.rpcbind.enable = true;
 
     systemd.tmpfiles.rules = [

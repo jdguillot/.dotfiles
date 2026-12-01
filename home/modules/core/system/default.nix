@@ -1,4 +1,9 @@
-{ config, lib, hostMeta, ... }:
+{
+  config,
+  lib,
+  hostMeta,
+  ...
+}:
 
 let
   cfg = config.cyberfighter.system;

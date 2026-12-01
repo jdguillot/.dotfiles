@@ -34,7 +34,9 @@ let
           # The adapter resolves this from the server env before each run.
           apiKey = "{env:PAPERCLIP_LITELLM_KEY}";
         };
-        models = lib.genAttrs cfg.localGateway.models (m: { name = m; });
+        models = lib.genAttrs cfg.localGateway.models (m: {
+          name = m;
+        });
       };
     };
     OPENCODE_SMALL_MODEL = "litellm/${cfg.localGateway.smallModel}";

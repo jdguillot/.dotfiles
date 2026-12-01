@@ -485,13 +485,11 @@ in
             container is the container itself, so SearXNG search will fail until
             a `search_url` is set in Settings.
           ''
-          ++
-            lib.optional (!cfg.bundledSearxng && searxngCfg.enable && !searxngCfg.exposeToContainers)
-              ''
-                cyberfighter.features.ai.odysseus: `searxng.exposeToContainers` is
-                off, so unless `searxng.openFirewall` opens the port LAN-wide the
-                firewall drops this container's search requests to the host.
-              '';
+          ++ lib.optional (!cfg.bundledSearxng && searxngCfg.enable && !searxngCfg.exposeToContainers) ''
+            cyberfighter.features.ai.odysseus: `searxng.exposeToContainers` is
+            off, so unless `searxng.openFirewall` opens the port LAN-wide the
+            firewall drops this container's search requests to the host.
+          '';
 
         # Host services with exposeToContainers open their port here.
         cyberfighter.features.docker.containerBridges = [ cfg.bridgeName ];

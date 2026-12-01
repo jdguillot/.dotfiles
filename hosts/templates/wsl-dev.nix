@@ -46,7 +46,7 @@
         useRoutingFeatures = "none"; # no subnet/exit-node route programming (table 52)
         acceptRoutes = false; # don't pull others' subnet routes into the shared stack
         acceptDns = true; # manage /etc/resolv.conf here (WSL writes the file, so
-                         # tailscaled's writes work); enables MagicDNS + split DNS
+        # tailscaled's writes work); enables MagicDNS + split DNS
         extraUpFlags = [ "--netfilter-mode=off" ]; # don't install iptables/nftables rules
       };
 

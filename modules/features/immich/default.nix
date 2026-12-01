@@ -134,9 +134,10 @@ in
       readOnly = true;
       default =
         let
-          line = lib.findFirst (lib.hasInfix "image: ghcr.io/immich-app/immich-server:") (throw
-            "cyberfighter.features.immich: no immich-server image line in compose.yaml"
-          ) (lib.splitString "\n" (builtins.readFile ./compose.yaml));
+          line =
+            lib.findFirst (lib.hasInfix "image: ghcr.io/immich-app/immich-server:")
+              (throw "cyberfighter.features.immich: no immich-server image line in compose.yaml")
+              (lib.splitString "\n" (builtins.readFile ./compose.yaml));
         in
         lib.last (lib.splitString ":" line);
       defaultText = lib.literalMD "the `immich-server` tag in `compose.yaml`";

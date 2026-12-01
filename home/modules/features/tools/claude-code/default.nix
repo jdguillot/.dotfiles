@@ -52,7 +52,7 @@ in
     extraSettings = lib.mkOption {
       type = lib.types.attrs;
       default = { };
-      example = lib.literalExpression ''{ autoCompactEnabled = false; }'';
+      example = lib.literalExpression "{ autoCompactEnabled = false; }";
       description = ''
         Further keys merged into ~/.claude/settings.json, overriding the ones
         derived from the options above.

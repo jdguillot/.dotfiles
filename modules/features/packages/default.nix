@@ -139,7 +139,6 @@ in
   config = lib.mkIf cfg.includeBase {
     environment.systemPackages = allPackages;
 
-
     # Keeps the trash cans bounded; trash-empty walks every mounted volume,
     # not just ~/.local/share/Trash.
     systemd.services.trash-empty = {

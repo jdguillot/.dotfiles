@@ -197,8 +197,7 @@ in
       nix.extraOptions = ''
         !include ${config.sops.templates."access-tokens".path}
       ''
-      +
-        cfg.extraOptions;
+      + cfg.extraOptions;
 
     }
     (lib.mkIf cfg.enableDevenv {

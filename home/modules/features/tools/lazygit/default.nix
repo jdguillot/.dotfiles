@@ -23,7 +23,10 @@ in
               p = config.cyberfighter.features.themes.activeTheme;
             in
             {
-              activeBorderColor = [ p.blue "bold" ];
+              activeBorderColor = [
+                p.blue
+                "bold"
+              ];
               inactiveBorderColor = [ p.overlay1 ];
               searchingActiveBorderColor = [ p.peach ];
               optionsTextColor = [ p.blue ];
@@ -35,7 +38,9 @@ in
               markedBaseCommitBgColor = [ p.peach ];
               unstagedChangesColor = [ p.red ];
               defaultFgColor = [ p.text ];
-              authorColors = { "*" = p.lavender; };
+              authorColors = {
+                "*" = p.lavender;
+              };
             };
         };
         git = {
