@@ -28,7 +28,6 @@
       tools = {
         lazygit.enable = true;
         tmux.enable = true;
-        yazi.enable = true;
         carapace.enable = true;
       };
     };

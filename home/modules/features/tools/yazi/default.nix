@@ -9,12 +9,10 @@ let
 in
 {
   options.cyberfighter.features.tools.yazi = {
-    enable = lib.mkEnableOption "Yazi File Exlporer";
-
-    theme = lib.mkOption {
-      type = lib.types.str;
-      default = "catppuccin-frappe";
-      description = "yazi color theme";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Yazi file explorer";
     };
   };
 
