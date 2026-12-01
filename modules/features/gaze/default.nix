@@ -21,8 +21,6 @@ in
   options.cyberfighter.features.gaze = {
     enable = lib.mkEnableOption "Gaze face authentication";
 
-    gui = lib.mkEnableOption "the Gaze GTK4 configuration GUI";
-
     rgbCamera = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -37,47 +35,18 @@ in
         /etc/gaze/config.toml (or set `services.gaze.mutableConfig = false`).
       '';
     };
-
-    irCamera = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-      example = "usb:13d3:56d5";
-      description = ''
-        Infrared camera as `usb:VID:PID` (gaze picks the mono/IR node,
-        stable across boots) or a `/dev/video*` path. When set, gaze
-        captures RGB+IR hybrid templates and drives the IR emitter itself.
-      '';
-    };
-
-    dmsLockScreen = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Provide `/etc/pam.d/dankshell` with the gaze rule ahead of the
-        standard stack. The DMS lock screen authenticates against that
-        service when it exists (falling back to `login` otherwise), so
-        this scopes lock-screen face auth without touching `login`.
-        Inert on hosts that don't run DMS.
-      '';
-    };
   };
 
   config = lib.mkIf cfg.enable {
     services.gaze = {
       enable = true;
-      gui.enable = cfg.gui;
-      settings.cameras =
-        lib.optionalAttrs (cfg.rgbCamera != null) {
-          rgb = cfg.rgbCamera;
-        }
-        // lib.optionalAttrs (cfg.irCamera != null) {
-          ir = cfg.irCamera;
-          emitter_enabled = true;
-        };
+      settings.cameras = lib.optionalAttrs (cfg.rgbCamera != null) {
+        rgb = cfg.rgbCamera;
+      };
     };
 
-    security.pam.services.dankshell = lib.mkIf cfg.dmsLockScreen {
-      gaze.enable = true;
-    };
+    # The DMS lock screen authenticates against this service when it exists
+    # (falling back to `login`), so face auth is scoped to the lock screen.
+    security.pam.services.dankshell.gaze.enable = true;
   };
 }

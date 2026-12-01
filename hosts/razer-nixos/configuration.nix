@@ -86,10 +86,10 @@
       # opens, v4l2 DQBUF never returns; only reproducible inside gazed) --
       # reported upstream. rgb pinned to the v4l2 node because the PipeWire
       # "primary" path needs a user session the greeter won't have.
-      # IR node when re-enabling: irCamera = "usb:13d3:56d5".
+      # IR when re-enabling: services.gaze.settings.cameras gets
+      # ir = "usb:13d3:56d5" and emitter_enabled = true.
       gaze = {
         enable = true;
-        gui = true;
         rgbCamera = "/dev/video0";
       };
 
@@ -146,6 +146,7 @@
   # key this file used to pin by hand.
 
   programs.fish.enable = true;
+  services.gaze.gui.enable = true;
   services.printing.enable = true;
   programs.firejail.enable = true;
   boot = {
