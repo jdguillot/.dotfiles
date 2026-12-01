@@ -26,8 +26,9 @@ let
   # Derived from the host name; no per-host label block needed.
   dashboardHost = "${config.networking.hostName}-traefik.${cfg.dnsDomain}";
 
-  # Complete TOML array; elements are validated by the assertion below.
-  dnsResolversToml = "[${lib.concatMapStringsSep ", " (r: "\"${r}\"") cfg.dnsResolvers}]";
+  # lego's DNS-01 resolvers. Public recursors on purpose: the split-horizon
+  # zone means the LAN resolver knows no _acme-challenge TXT records.
+  dnsResolversToml = ''["1.1.1.1:53", "1.0.0.1:53"]'';
 
   # One store path per file, listing exactly the placeholders it contains.
   composeYaml = pkgs.replaceVars ./compose.yaml {
@@ -41,8 +42,10 @@ let
     DNS_RESOLVERS = dnsResolversToml;
   };
   middlewaresToml = pkgs.replaceVars ./dynamic/middlewares.toml {
-    RATE_LIMIT_AVERAGE = toString cfg.rateLimit.average;
-    RATE_LIMIT_BURST = toString cfg.rateLimit.burst;
+    # Per client IP, sustained and at once; burst sits above a whole page
+    # load, not a single request.
+    RATE_LIMIT_AVERAGE = "500";
+    RATE_LIMIT_BURST = "500";
   };
 
   # Everything below renders `routes` declarations into traefik's two route
@@ -237,7 +240,7 @@ in
 
     dnsDomain = lib.mkOption {
       type = lib.types.str;
-      example = "example.com";
+      default = "cyberfighter.space";
       description = ''
         The DNS zone the proxy routes under. The dashboard hostname is
         derived as `<networking.hostName>-traefik.<dnsDomain>` and rendered
@@ -263,43 +266,6 @@ in
         Created on boot by the docker module, and rendered into
         compose.yaml's external networks block and traefik.toml's
         providers.docker.network, so it is named in one place.
-      '';
-    };
-
-    dnsResolvers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      # Public recursors on purpose: the split-horizon zone means the LAN
-      # resolver knows no _acme-challenge TXT records (see traefik.toml).
-      default = [
-        "1.1.1.1:53"
-        "1.0.0.1:53"
-      ];
-      description = ''
-        DNS resolvers lego's ACME DNS-01 challenge uses to verify the TXT
-        record, as `host` or `host:port`. Rendered into traefik.toml's
-        dnsChallenge resolvers.
-      '';
-    };
-
-    rateLimit = lib.mkOption {
-      type = lib.types.submodule {
-        options = {
-          average = lib.mkOption {
-            type = lib.types.ints.unsigned;
-            default = 500;
-            description = "Requests per second per client IP the proxy tolerates, sustained. 0 disables the limit.";
-          };
-          burst = lib.mkOption {
-            type = lib.types.ints.unsigned;
-            default = 500;
-            description = "Cap on requests arriving at once; size it above a whole page load, not a single request.";
-          };
-        };
-      };
-      default = { };
-      description = ''
-        The shared `middlewares-rate-limit` middleware every routed chain
-        includes, rendered into dynamic/middlewares.toml.
       '';
     };
 
@@ -406,17 +372,8 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = cfg.dnsResolvers != [ ];
-        message = "cyberfighter.features.traefik.dnsResolvers must not be empty: the ACME DNS-01 challenge cannot verify against no resolvers.";
-      }
-      {
         assertion = builtins.match "[a-zA-Z0-9._-]+" cfg.network != null;
         message = "cyberfighter.features.traefik.network must be a docker network name (letters, digits, '.', '_', '-')";
-      }
-      {
-        # Rendered quoted into a toml array; keeps quotes/backslashes out.
-        assertion = builtins.all (r: builtins.match "[][A-Za-z0-9.:-]+" r != null) cfg.dnsResolvers;
-        message = "cyberfighter.features.traefik.dnsResolvers entries must be `host` or `host:port` (letters, digits, '.', ':', '-', '[', ']')";
       }
       {
         assertion = builtins.all (n: builtins.match "[^/]+" n != null && n != "middlewares.toml") (

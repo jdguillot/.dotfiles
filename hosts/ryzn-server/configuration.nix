@@ -313,7 +313,6 @@
       # routed subdomain still needs a DNS record at 192.168.101.94.
       traefik = {
         enable = true;
-        dnsDomain = "cyberfighter.space";
         email = "cyberfighter@gmail.com";
         # DNS-01 token (Zone:Read + DNS:Edit) and dashboard htpasswd come
         # from the default secret names, shared with thkpd-pve1.
