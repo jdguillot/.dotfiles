@@ -38,12 +38,7 @@
         fish.enable = true;
       };
 
-      desktop = {
-        firefox = {
-          enable = true;
-          package = pkgs.firefox;
-        };
-      };
+      desktop.firefox.enable = true;
 
       tools = {
         mc.enable = true;

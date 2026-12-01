@@ -81,7 +81,7 @@ Notes:
 | `shell` | `enable`, `fish.enable`, `trash.enable` | shared shell entry point: session variables, aliases and the `cf-nix` wrapper; `trash.enable` (default on) aliases `rm` to `trash-put` |
 | `terminal` | `enable` | shared terminal entry point |
 | `editor` | `enable`, `vim.enable`, `neovim.enable` (default on) | shared editor entry point |
-| `desktop` | `enable`, `firefox.enable`, `firefox.package`, `bitwarden.enable`, `extraPackages` | desktop applications for user environments |
+| `desktop` | `enable`, `firefox.enable` | desktop applications for user environments |
 | `ssh` | `enable` (default on), `onepass`, `hosts` | SSH client config plus optional encrypted host snippets |
 | `sops` | `enable` | enables the Home Manager `sops-nix` wrapper |
 | `tools` | `enable` | shared CLI/tool bundle |
