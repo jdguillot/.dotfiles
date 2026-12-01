@@ -69,6 +69,8 @@ Triggered by pushes to `main`, by pull requests, and weekly on Sundays.
                ┌─> build (matrix, one per host) ─┬─> deploy-checks ─┐
 list-hosts ────┤                                 ├─> flake-check ───┼─> record ──> deploy
                └─> home  (matrix, one per home) ─┴─> push ──────────┘
+
+formatting  (independent; gates nothing)
 ```
 
 - **list-hosts** emits the host and home lists, read straight out of the
@@ -92,6 +94,11 @@ list-hosts ────┤                                 ├─> flake-check �
   store with `path '...' is not valid`, naming something unrelated to the
   change. By the time the matrix is done the store holds everything. Same
   reasoning, and the same fix, as `check-and-build.sh`.
+- **formatting** builds `checks.x86_64-linux.formatting`, which runs the
+  flake's `formatter` (treefmt with nixfmt, `secrets/` and `.tack/`
+  excluded) in `--ci` mode over the tracked tree. It needs nothing else
+  and nothing needs it: `record` does not wait on it, so a formatting slip
+  marks the run red without holding back a deploy. Fix with `nix fmt`.
 - **deploy-checks** builds `checks.x86_64-linux.{deploy-schema,deploy-activate}`
   once the matrix has the toplevels those depend on. It runs only when every
   host built; a missing toplevel would fail the activation check for a reason

@@ -74,6 +74,16 @@ jobs:
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Independent of the matrix and deliberately not a `record` dependency: a
+  # style slip shows on the PR without holding back a deploy of a tree that
+  # built. Same treefmt config as `nix fmt`.
+  formatting:
+    runs-on: [self-hosted, nixos]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check formatting
+        run: nix build --no-link -L .#checks.x86_64-linux.formatting
+
   build:
     needs: list-hosts
     if: github.event.pull_request.draft == false

@@ -119,6 +119,15 @@
         ];
       };
 
+      # One treefmt config for `nix fmt` and checks.formatting. secrets/ is
+      # git-crypt ciphertext in a locked checkout; .tack/ is tack-generated.
+      treefmt = pkgs.nixfmt-tree.override {
+        settings.global.excludes = [
+          "secrets/**"
+          ".tack/**"
+        ];
+      };
+
       # Import centralized host metadata
       hostConfigs = import ./hosts/default.nix;
 
@@ -251,8 +260,21 @@
         name: meta: mkDeployNode name meta (meta.deploy == "system+home")
       ) (nixpkgs.lib.filterAttrs (_: meta: meta.deploy != null) hostConfigs);
 
+      formatter.${system} = treefmt;
+
       # This is highly advised, and will prevent many possible mistakes
-      checks = builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib;
+      checks =
+        nixpkgs.lib.recursiveUpdate
+          (builtins.mapAttrs (system: deployLib: deployLib.deployChecks self.deploy) deploy-rs.lib)
+          {
+            # --ci fails on any file treefmt would rewrite; it formats in
+            # place, hence the writable copy.
+            ${system}.formatting = pkgs.runCommand "formatting" { nativeBuildInputs = [ treefmt ]; } ''
+              cp -r ${self} src && chmod -R u+w src
+              HOME=$TMPDIR treefmt --ci --tree-root src
+              touch $out
+            '';
+          };
 
       # Built by the update workflow and linked into the fix agent's opencode
       # config; not part of any host's closure.

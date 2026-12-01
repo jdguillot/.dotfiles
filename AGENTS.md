@@ -74,6 +74,10 @@ one-host change. Instead, build or eval only the host(s) you touched:
 nix eval .#nixosConfigurations.<hostname>.config.system.build.toplevel.drvPath
 ```
 
+Format with `nix fmt` before committing; CI builds
+`.#checks.x86_64-linux.formatting`, which fails on any file `nix fmt`
+would change.
+
 Run the full check only when a change is genuinely cross-host (e.g.
 `flake.nix`, `modules/core/`, or `hosts/default.nix`).
 
