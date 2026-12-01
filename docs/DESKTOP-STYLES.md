@@ -26,8 +26,8 @@ style has a launcher entry.
 | `showcase` | Full rice: 12px gaps, oklch rainbow ring, blur behind translucent    |
 |            | ghostty, inactive-window dimming, bouncy window-open                 |
 
-The `cyberfighter.features.niri.style` option in `home/<user>/home.nix` only
-seeds the initial symlink; after that the runtime choice wins. Shared
+The module only seeds the initial symlink (`rounded`); after that the
+runtime choice wins. Shared
 behavior lives in `home/modules/features/niri/base.kdl`; styles live in
 `home/modules/features/niri/styles/<style>.kdl` and are deployed to
 `~/.config/niri/styles/`. All variants are validated against niri 26.04
@@ -84,8 +84,8 @@ Module wiring, for reference:
   second shell. `"dank"` in this list is what enables
   `programs.dank-material-shell` (systemd unit off — niri spawns it, so a
   unit would double-spawn).
-- `cyberfighter.features.niri.shell` — the layer seeded on first activation,
-  before anything has picked one.
+- The layer seeded on first activation, before anything has picked one, is
+  `noctalia`.
 - `"noctalia"` still needs `cyberfighter.features.noctalia.enable`, which
   owns that package and its config.
 

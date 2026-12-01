@@ -89,7 +89,6 @@ in
 
       niri = {
         enable = true;
-        style = "rounded"; # "minimal" | "rounded" | "showcase"
         # Both shells where DMS is installed, so the greeter offers both and
         # `niri-shell <name>` can swap live.
         shells =

@@ -12,6 +12,10 @@ let
     "rounded"
     "showcase"
   ];
+  # Seeded on first activation only; `niri-style` and `niri-shell` (or the
+  # greeter sessions) switch at runtime without a rebuild.
+  seedStyle = "rounded";
+  seedShell = "noctalia";
   capitalize = s: lib.toUpper (builtins.substring 0 1 s) + builtins.substring 1 (-1) s;
 
   # niri only spawns the chosen shell at session start, so a live swap has to
@@ -142,19 +146,6 @@ in
 {
   options.cyberfighter.features.niri = {
     enable = lib.mkEnableOption "Niri compositor config";
-    style = lib.mkOption {
-      type = lib.types.enum styles;
-      default = "rounded";
-      description = ''
-        Initial visual style variant for niri. Shared config lives in
-        base.kdl; the active style is included at runtime from
-        ~/.config/niri/style-current.kdl and can be switched without a
-        rebuild via the niri-style command (or the launcher entries).
-        - minimal: tight gaps, thin solid ring, no shadows (previous look)
-        - rounded: rounded corners, shadows, gradient focus ring, snappy springs
-        - showcase: bigger gaps, rainbow gradient, blur, translucent terminals
-      '';
-    };
     shells = lib.mkOption {
       type = lib.types.listOf (lib.types.enum (builtins.attrNames shellCommands));
       default = builtins.attrNames shellCommands;
@@ -168,19 +159,6 @@ in
         the packages; this option only deploys the niri-side layer.
       '';
     };
-    shell = lib.mkOption {
-      type = lib.types.enum (builtins.attrNames shellCommands);
-      default = "noctalia";
-      description = ''
-        Shell seeded on first activation, i.e. the one a session gets before
-        anything picks another. base.kdl holds the shell-agnostic core
-        (window motions, window rules); the active shell's spawn plus its
-        panel/media/lock binds are included after it from
-        ~/.config/niri/shell-current.kdl, so shell binds win on conflict
-        (niri binds are later-wins — the dank layer deliberately takes over
-        Mod+V and Mod+Comma).
-      '';
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -188,8 +166,8 @@ in
     # shells' own feature modules.
     assertions = [
       {
-        assertion = builtins.elem cfg.shell cfg.shells;
-        message = "cyberfighter.features.niri.shell = \"${cfg.shell}\" is not in features.niri.shells.";
+        assertion = builtins.elem seedShell cfg.shells;
+        message = "cyberfighter.features.niri.shells must include \"${seedShell}\", the shell seeded on first activation.";
       }
       {
         assertion = builtins.elem "noctalia" cfg.shells -> config.cyberfighter.features.noctalia.enable;
@@ -238,14 +216,14 @@ in
     home.activation.niriStyleDefault = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       current="$HOME/.config/niri/style-current.kdl"
       if [ ! -e "$current" ]; then
-        run ln -sf "$HOME/.config/niri/styles/${cfg.style}.kdl" "$current"
+        run ln -sf "$HOME/.config/niri/styles/${seedStyle}.kdl" "$current"
       fi
     '';
 
     home.activation.niriShellDefault = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       current="$HOME/.config/niri/shell-current.kdl"
       if [ ! -e "$current" ]; then
-        run ln -sfn "$HOME/.config/niri/shells/${cfg.shell}.kdl" "$current"
+        run ln -sfn "$HOME/.config/niri/shells/${seedShell}.kdl" "$current"
       fi
     '';
 
