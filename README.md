@@ -91,7 +91,7 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
   `bluetooth`, `printing`, `gaze`
 - Connectivity and access: `networking`, `ssh`, `tailscale`, `vpn`,
   `kdeconnect`
-- Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`, `wine`,
+- Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`,
   `helixnotes`
 - Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
   `immich`, `frigate`, `pinchflat`, `github-runner`, `security`, `sops`,
