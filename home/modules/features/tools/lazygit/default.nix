@@ -9,11 +9,22 @@ let
 in
 {
   options.cyberfighter.features.tools.lazygit = {
-    enable = lib.mkEnableOption "lazygit terminal UI for git";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "lazygit terminal UI for git";
+    };
+  };
 
-    settings = lib.mkOption {
-      type = lib.types.attrs;
-      default = {
+  config = lib.mkIf cfg.enable {
+    # The catppuccin module points LG_CONFIG_FILE at its read-only nix store
+    # theme file; lazygit's config migration tries to write back to it and
+    # fails. We ship the theme ourselves (features.themes.activeTheme)
+    # instead.
+    catppuccin.lazygit.enable = false;
+    programs.lazygit = {
+      enable = true;
+      settings = {
         gui = {
           nerdFontsVersion = "3";
           # gui.theme must be a color map, not a file path, so the palette
@@ -59,19 +70,6 @@ in
         };
         confirmOnQuit = false;
       };
-      description = "lazygit configuration settings";
-    };
-  };
-
-  config = lib.mkIf cfg.enable {
-    # The catppuccin module points LG_CONFIG_FILE at its read-only nix store
-    # theme file; lazygit's config migration tries to write back to it and
-    # fails. We ship the theme ourselves (features.themes.activeTheme)
-    # instead.
-    catppuccin.lazygit.enable = false;
-    programs.lazygit = {
-      enable = true;
-      inherit (cfg) settings;
     };
   };
 }

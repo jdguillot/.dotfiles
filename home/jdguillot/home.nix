@@ -54,7 +54,6 @@
       };
 
       tools = {
-        lazygit.enable = true;
         mc.enable = true;
         tmux.enable = true;
         zellij.enable = true;

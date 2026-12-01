@@ -26,7 +26,6 @@
       };
 
       tools = {
-        lazygit.enable = true;
         tmux.enable = true;
       };
     };
