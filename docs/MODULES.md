@@ -546,7 +546,7 @@ N copies of the weights resident on one GPU.
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
 | `ai.ollama` | `enable`, `models`, `derivedModels`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
-| `ai.paperclip` | `enable`, `publicHost`, `port`, `stateDir`, `bridgeName`, `disableSignUp`, `localGateway.{baseUrl,models,smallModel}`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
+| `ai.paperclip` | `enable`, `publicHost`, `disableSignUp`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `src`, `patches`, `researchProbeTimeout`, `projectName`, `stateDir`, `bind`, `port`, `auth`, `allowedOrigins`, `ollamaBaseUrl`, `llmHost`, `bundledSearxng`, `searxngInstance`, `bridgeName`, `puid`, `pgid`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `port`, `baseUrl`, `openFirewall`, `exposeToContainers`, `secretKeyFile` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
 | `ai.comfyui` | `enable`, `modelsDir`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
@@ -961,7 +961,7 @@ feed and Claude Code's non-essential traffic are switched off in the compose
 file, and `PAPERCLIP_SECRETS_STRICT_MODE` forces agent API keys to be secret
 references rather than inline values.
 
-State is `stateDir` (default `/var/lib/paperclip`): `postgres/` and `data/`
+State is `/var/lib/paperclip`: `postgres/` and `data/`
 (`PAPERCLIP_HOME`, holding the secrets master key, uploads and agent
 workspaces). Paperclip's encrypted secrets restore only with both the
 database and that key, so one `snapshot.dir` covers the pair.
@@ -970,12 +970,12 @@ The image tag is CalVer (`2026.1012.0`). The weekly bump's derived pattern
 freezes the first number, which here is the year, so the `# bump:` comment
 widens it to `^[0-9]+\.[0-9]+\.[0-9]+$` (stable tags, no `-cloud`).
 
-##### Local models for OpenCode agents (`localGateway`)
+##### Local models for OpenCode agents
 
 Paperclip `2026.1012.0` has no custom-gateway AI connection (it validates API
 keys against fixed provider endpoints), so the module registers LiteLLM as an
 OpenCode provider in the server env instead: `PAPERCLIP_OPENCODE_PROVIDERS`
-names a `litellm` provider at `localGateway.baseUrl`, keyed by
+names a `litellm` provider at `http://litellm:4000/v1`, keyed by
 `PAPERCLIP_LITELLM_KEY` from `paperclip-env`. The opencode_local adapter
 falls back to the server env when an agent sets none, so every OpenCode agent
 -- including workers the CEO hires, which cannot be given arbitrary env --
@@ -1015,7 +1015,7 @@ sudo litellm-keys generate paperclip-local --models team-coder,team-small
 - **CEO:** `claude_local` on a Claude connection signed in during onboarding.
   It plans, hires and delegates; enable board approval for hires so it cannot
   bind a company secret to a new agent unreviewed.
-- **Workers:** `opencode_local` on `litellm/team-coder` (see `localGateway`).
+- **Workers:** `opencode_local` on `litellm/team-coder` (see "Local models for OpenCode agents").
 - **Credentialed workers:** each gets only the secrets you bind to it -- the
   CEO cannot bind arbitrary secrets on hires. Git access, for example, is a
   Forgejo bot-account token as a Paperclip secret plus `GIT_CONFIG_*` env

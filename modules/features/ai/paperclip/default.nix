@@ -17,11 +17,29 @@ let
 
   runtimeEnv = "/run/paperclip/env";
 
+  # Host loopback port, for host-local clients; browsers use traefik.
+  port = 3100;
+  # Holds postgres/ and data/ (PAPERCLIP_HOME: the secrets master key,
+  # uploads, agent workspaces). The key and the database restore only
+  # together, which is why one snapshot covers both.
+  stateDir = "/var/lib/paperclip";
+  # Max 15 chars.
+  bridgeName = "br-paperclip";
+
+  # LiteLLM models opencode may select (it rejects ids missing from the map);
+  # the last is its helper model, whose built-in default names a cloud model
+  # the gateway does not serve.
+  gatewayModels = [
+    "team-coder"
+    "team-small"
+  ];
+  gatewaySmallModel = "team-small";
+
   composeYaml = pkgs.replaceVars ./compose.yaml {
     NETWORK = traefikCfg.network;
-    BRIDGE = cfg.bridgeName;
-    PORT = toString cfg.port;
-    STATE_DIR = cfg.stateDir;
+    BRIDGE = bridgeName;
+    PORT = toString port;
+    STATE_DIR = stateDir;
     PUBLIC_HOST = cfg.publicHost;
     DISABLE_SIGN_UP = lib.boolToString cfg.disableSignUp;
     OPENCODE_PROVIDERS = builtins.toJSON {
@@ -29,16 +47,16 @@ let
         npm = "@ai-sdk/openai-compatible";
         name = "LiteLLM";
         options = {
-          baseURL = cfg.localGateway.baseUrl;
+          baseURL = "http://litellm:4000/v1";
           # The adapter resolves this from the server env before each run.
           apiKey = "{env:PAPERCLIP_LITELLM_KEY}";
         };
-        models = lib.genAttrs cfg.localGateway.models (m: {
+        models = lib.genAttrs gatewayModels (m: {
           name = m;
         });
       };
     };
-    OPENCODE_SMALL_MODEL = "litellm/${cfg.localGateway.smallModel}";
+    OPENCODE_SMALL_MODEL = "litellm/${gatewaySmallModel}";
   };
 
   secretPath = lib.optionalString (
@@ -67,31 +85,6 @@ in
       '';
     };
 
-    port = lib.mkOption {
-      type = lib.types.port;
-      default = 3100;
-      description = ''
-        Host loopback port, for host-local clients
-        (http://127.0.0.1:<port>); browsers use traefik.
-      '';
-    };
-
-    stateDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/var/lib/paperclip";
-      description = ''
-        Holds postgres/ and data/ (PAPERCLIP_HOME: the secrets master key,
-        uploads, agent workspaces). The key and the database restore only
-        together, which is why one snapshot covers both.
-      '';
-    };
-
-    bridgeName = lib.mkOption {
-      type = lib.types.str;
-      default = "br-paperclip";
-      description = "Interface name for the compose network's bridge. Max 15 chars.";
-    };
-
     disableSignUp = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -100,37 +93,6 @@ in
         the instance from the browser, so this starts false; turn it on once
         the board is claimed, after which people join by invite only.
       '';
-    };
-
-    localGateway = {
-      baseUrl = lib.mkOption {
-        type = lib.types.str;
-        default = "http://litellm:4000/v1";
-        description = ''
-          OpenAI-compatible endpoint registered as the `litellm` provider for
-          every opencode_local agent, so agents select `litellm/<model>`
-          without per-agent env. The key is PAPERCLIP_LITELLM_KEY from the
-          envSecret dotenv.
-        '';
-      };
-
-      models = lib.mkOption {
-        type = lib.types.listOf lib.types.str;
-        default = [
-          "team-coder"
-          "team-small"
-        ];
-        description = "LiteLLM model names opencode may select; it rejects ids missing from this map.";
-      };
-
-      smallModel = lib.mkOption {
-        type = lib.types.str;
-        default = "team-small";
-        description = ''
-          OpenCode's helper model (session titles). Its built-in default names
-          a cloud model the gateway does not serve, which aborts the run.
-        '';
-      };
     };
 
     secrets = {
@@ -172,10 +134,10 @@ in
         # its runtime uid. `- -` leaves both owners alone on activation.
         # `v`: a btrfs subvolume, so the unit can snapshot it before start.
         systemd.tmpfiles.rules = [
-          "v ${cfg.stateDir} 0750 root root -"
-          "d ${cfg.stateDir}/postgres 0700 - - -"
-          "h ${cfg.stateDir}/postgres - - - - +C"
-          "d ${cfg.stateDir}/data 0750 - - -"
+          "v ${stateDir} 0750 root root -"
+          "d ${stateDir}/postgres 0700 - - -"
+          "h ${stateDir}/postgres - - - - +C"
+          "d ${stateDir}/data 0750 - - -"
         ];
 
         environment.etc."paperclip/compose.yaml".source = composeYaml;
@@ -203,7 +165,7 @@ in
           inherit prepare;
           runtimeDirectory = "paperclip";
           # Database plus the master key that decrypts its secrets.
-          snapshot.dir = cfg.stateDir;
+          snapshot.dir = stateDir;
           # First start pulls ~2.6GB compressed (the agent CLIs are in the image).
           timeout = "20min";
           restartTriggers = [ composeYaml ];
