@@ -127,15 +127,11 @@ The base `editor` module also has simple `vim` and `neovim` (default on) toggles
 
 ## Themes
 
-`cyberfighter.features.themes` is the shared palette for terminal apps. Each
-theme identity is a standalone palette file under
-`home/modules/features/themes/` (e.g. `catppuccin-frappe-blue.nix`); add a new
-identity by dropping a file there and registering it in
-`themes/default.nix`.
+`cyberfighter.features.themes` is the shared palette for terminal apps: one
+palette file under `home/modules/features/themes/`
+(`catppuccin-frappe-blue.nix`), which `themes/default.nix` imports.
 
-- `cyberfighter.features.themes.active` — the identity name (enum of the
-  registered themes)
-- `cyberfighter.features.themes.activeTheme` — the resolved palette
+- `cyberfighter.features.themes.activeTheme` — the palette
 
 Apps read from `activeTheme` and map the tokens to their own config shape
 (lazygit's `gui.theme` must be a color map, not a file path, so it cannot
