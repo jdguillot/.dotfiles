@@ -17,45 +17,18 @@ in
   options.cyberfighter.features.tools.jujutsu = {
     enable = lib.mkEnableOption "Jujutsu VCS";
 
-    userName = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = "User name for Jujutsu (ignored when useSecretsForIdentity is true)";
-    };
-
-    userEmail = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = "User email for Jujutsu (ignored when useSecretsForIdentity is true)";
-    };
-
     useSecretsForIdentity = lib.mkOption {
       type = lib.types.bool;
       default = false;
       description = "Read user.name and user.email from sops personal-info secrets at activation";
     };
 
-    extraSettings = lib.mkOption {
-      type = lib.types.attrs;
-      default = { };
-      description = "Extra settings for Jujutsu";
-    };
   };
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
-        programs.jujutsu = {
-          enable = true;
-          settings =
-            (lib.optionalAttrs (!useSecretsForIdentity && cfg.userName != "" && cfg.userEmail != "") {
-              user = {
-                name = cfg.userName;
-                email = cfg.userEmail;
-              };
-            })
-            // cfg.extraSettings;
-        };
+        programs.jujutsu.enable = true;
       }
 
       # When using sops secrets, write jj identity via activation script

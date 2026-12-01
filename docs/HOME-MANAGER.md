@@ -152,7 +152,7 @@ without per-user lines.
 | `yazi` | `enable` (default on) | terminal file manager |
 | `btop` | `enable` (default on) | system monitor |
 | `lazygit` | `enable` (default on) | Git TUI; `gui.theme` comes from `cyberfighter.features.themes.activeTheme` |
-| `jujutsu` | `enable`, `userName`, `userEmail`, `useSecretsForIdentity`, `extraSettings` | can consume SOPS identity data |
+| `jujutsu` | `enable`, `useSecretsForIdentity` | identity comes from the SOPS personal-info secrets when `useSecretsForIdentity` is set |
 | `carapace` | `enable` (default on) | shell completion helpers, zsh integration only |
 | `direnv` | `enable` | direnv integration |
 | `cargoSweep` | `enable`, `paths`, `days`, `frequency` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
