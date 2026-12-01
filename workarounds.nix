@@ -108,37 +108,6 @@
   };
   # END WORKAROUND(opencode-v2-no-lsp)
 
-  # WORKAROUND(truenas-mcp-go-version)
-  truenas-mcp-go-version = {
-    title = "truenas-mcp built with Go 1.27.4; nixpkgs ships 1.27.3";
-    added = "2026-11-24";
-    hosts = [ "work-nix-wsl" ];
-    problem = ''
-      truenas-mcp v1.0.1 sets `go 1.27.4` in go.mod, and its test suite
-      fails below that for the stdlib security fix GO-2026-6859. nixpkgs'
-      `go` is still 1.27.3, so buildGoModule refuses the module, and
-      lowering go.mod would ship a binary without that fix.
-    '';
-    workaround = ''
-      home/modules/features/tools/mcp/truenas-mcp.nix overrides `go` to the
-      upstream 1.27.4 source tarball for this one package (it compiles Go
-      locally, a few minutes, once per change).
-    '';
-    files = [ "home/modules/features/tools/mcp/truenas-mcp.nix" ];
-    upstream = { };
-    resolved = {
-      kind = "package";
-      attr = "go";
-      minVersion = "1.27.4";
-    };
-    retire = "auto";
-    removal = ''
-      Delete the fenced `.override { ... }` in truenas-mcp.nix, leaving
-      `buildGoModule = pkgs.buildGoModule;`, and build the package.
-    '';
-  };
-  # END WORKAROUND(truenas-mcp-go-version)
-
   # WORKAROUND(immich-ml-openvino-v3-4-2)
   immich-ml-openvino-v3-4-2 = {
     title = "Immich held at v3.4.1: v3.4.2 has no -openvino ML image";
@@ -170,43 +139,4 @@
   };
   # END WORKAROUND(immich-ml-openvino-v3-4-2)
 
-  # WORKAROUND(tack-2-forward-pin)
-  tack-2-forward-pin = {
-    title = "tack taken from a newer nixpkgs (2.0.0); the locked nixpkgs ships 1.0.1";
-    added = "2026-11-29";
-    hosts = [ ];
-    problem = ''
-      .tack/pins.toml uses `tag` and `frozen`, which tack 1.0.1 does not
-      know: it would relock the release pins (astrotuxlauncher, b2-mcp,
-      truenas-mcp) as plain branch heads and drop their holds. nixpkgs
-      reached 2.0.0 after the lock's revision, so every host and the CI
-      runner on ryzn-server would still run 1.0.1.
-    '';
-    workaround = ''
-      The `pin` below takes `tack` from nixpkgs-unstable d9479961 (2.0.0).
-      Unlike a hold, this pins forward, past main's lock: safe here because
-      tack is a stateless CLI with no on-disk state an older version wrote.
-    '';
-    files = [ ];
-    pin = {
-      attr = "tack";
-      rev = "d9479961b0aad699cf4ab2f6b5b4d8751dabeaea";
-      narHash = "sha256-HunDlGCH5bjca3BHwRWYAEysLtHazGhqteeKXWH04Pk=";
-      version = "2.0.0";
-    };
-    upstream = { };
-    resolved = {
-      kind = "package";
-      attr = "tack";
-      minVersion = "2.0.0";
-      input = "nixpkgs";
-    };
-    retire = "auto";
-    removal = ''
-      Delete this entry; the overlay loses the attribute and `pkgs.tack`
-      comes from the locked nixpkgs again. Check `tack --version` on
-      ryzn-server after its next deploy.
-    '';
-  };
-  # END WORKAROUND(tack-2-forward-pin)
 }
