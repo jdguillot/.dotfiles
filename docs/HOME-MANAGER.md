@@ -39,7 +39,6 @@ Defaults from the host's `profile` in `hosts/default.nix` (via the `hostMeta` sp
 Key options:
 
 - `cyberfighter.system.username`
-- `cyberfighter.system.homeDirectory`
 - `cyberfighter.system.stateVersion`
 
 ### `cyberfighter.common`
