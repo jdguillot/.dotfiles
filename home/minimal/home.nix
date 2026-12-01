@@ -26,7 +26,6 @@
       };
 
       tools = {
-        btop.enable = true;
         lazygit.enable = true;
         tmux.enable = true;
         yazi.enable = true;

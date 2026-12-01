@@ -133,7 +133,6 @@ in
       };
 
       tools = {
-        btop.enable = true;
         lazygit.enable = true;
         tmux.enable = true;
         zellij.enable = true;

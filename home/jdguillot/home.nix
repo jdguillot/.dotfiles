@@ -54,7 +54,6 @@
       };
 
       tools = {
-        btop.enable = true;
         lazygit.enable = true;
         mc.enable = true;
         tmux.enable = true;

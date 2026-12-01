@@ -154,7 +154,7 @@ without per-user lines.
 | `tmux` | `enable`, `shell`, `historyLimit`, `escapeTime`, `theme` | tmux config |
 | `zellij` | `enable` | Zellij multiplexer |
 | `yazi` | `enable`, `theme` | terminal file manager |
-| `btop` | `enable`, `theme` | system monitor |
+| `btop` | `enable` (default on) | system monitor |
 | `lazygit` | `enable`, `settings` | Git TUI; `gui.theme` defaults from `cyberfighter.features.themes.activeTheme` |
 | `jujutsu` | `enable`, `userName`, `userEmail`, `useSecretsForIdentity`, `extraSettings` | can consume SOPS identity data |
 | `carapace` | `enable`, `enableZshIntegration`, `enableBashIntegration`, `enableFishIntegration` | shell completion helpers |
