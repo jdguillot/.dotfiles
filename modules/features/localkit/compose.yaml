@@ -1,0 +1,131 @@
+# Localkit: a local stand-in for the PetKit cloud (device HTTP API + device
+# MQTT broker), publishing to Home Assistant over its MQTT broker. Placeholders
+# are filled by the module; ${VAR}s come from the project's env file.
+# Docs: https://localkit.io/overview/installation.html
+
+services:
+  localkit:
+    # A personal fork's integration branch: upstream beta plus the pull
+    # requests being tested. CI rebuilds this moving tag on every push.
+    image: ghcr.io/jdguillot/localkit:local
+    container_name: localkit
+    # The systemd unit owns the lifecycle.
+    restart: "no"
+
+    env_file:
+      - /run/localkit/env
+    environment:
+      TZ: "@TZ@"
+      APP_TIMEZONE: "@TZ@"
+      # Devices speak plain HTTP to the API; 443 in this network namespace
+      # belongs to the broker.
+      SSL_MODE: "off"
+      BYPASS_AUTH: "false"
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/storage/database/localkit.sqlite
+      PETKIT_LOCAL_IP: "@ADDRESS@"
+      LOCALKIT_BROKER_HOST: 127.0.0.1
+      LOCALKIT_BROKER_PORT: "443"
+      HOMEASSISTANT_ENABLED: "true"
+      HOMEASSISTANT_CLIENT_ID: localkit
+      # One MQTT client id per PHP process, so they stop evicting each other.
+      MQTT_CLIENT_ID_PER_PROCESS: "true"
+      LOCALKIT_STORAGE_ENABLE: "true"
+      # Where the devices upload camera media: this container's address.
+      LOCALKIT_STORAGE_ENDPOINT: "http://@ADDRESS@"
+      LOCALKIT_S3_ENDPOINT: http://storage:3900
+      LOCALKIT_S3_REGION: garage
+      LOCALKIT_S3_BUCKET: localkit
+
+    volumes:
+      - "@STATE_DIR@/database:/var/www/html/storage/database"
+      - "@STATE_DIR@/app:/var/www/html/storage/app"
+      - "@STATE_DIR@/logs:/var/www/html/storage/logs"
+
+    depends_on:
+      - storage
+
+    deploy:
+      resources:
+        limits:
+          memory: "@MEMORY@"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      iot:
+        ipv4_address: "@ADDRESS@"
+        # Egress through the IoT VLAN's gateway, so the router decides what
+        # this container can reach (the HA broker included).
+        gw_priority: 1
+      internal: {}
+      "@NETWORK@": {}
+
+  broker:
+    # Only a moving `main` tag is published.
+    image: ghcr.io/dwyschka/localkit-broker:main
+    container_name: localkit-broker
+    restart: "no"
+    # Shares localkit's addresses: devices reach MQTT on 443 of the same IP.
+    network_mode: "service:localkit"
+    environment:
+      LOCALKIT: http://127.0.0.1
+    depends_on:
+      - localkit
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  storage:
+    image: dxflrs/garage:v2.6.0
+    container_name: localkit-storage
+    restart: "no"
+    command:
+      - /garage
+      - server
+      - --single-node
+      - --default-bucket
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_DEFAULT_ACCESS_KEY: ${LOCALKIT_S3_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${LOCALKIT_S3_SECRET}
+      GARAGE_DEFAULT_BUCKET: localkit
+    volumes:
+      - "@GARAGE_TOML@:/etc/garage.toml:ro"
+      - "@STATE_DIR@/garage/meta:/var/lib/garage/meta"
+      - "@STATE_DIR@/garage/data:/var/lib/garage/data"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - internal
+
+networks:
+  iot:
+    driver: macvlan
+    driver_opts:
+      parent: "@PARENT@"
+    ipam:
+      config:
+        - subnet: "@SUBNET@"
+          gateway: "@GATEWAY@"
+  internal:
+    internal: true
+  "@NETWORK@":
+    external: true

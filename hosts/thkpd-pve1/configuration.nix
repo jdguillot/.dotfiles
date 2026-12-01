@@ -179,6 +179,22 @@ in
         };
       };
 
+      # Local PetKit cloud for the Eversweet Ultra on the IoT VLAN. Needs the
+      # `localkit-env` sops secret and DNS for localkit.cyberfighter.space ->
+      # 192.168.101.39; the fountain's PetKit-host overrides point at address.
+      localkit = {
+        enable = true;
+        publicHost = "localkit.cyberfighter.space";
+        network = {
+          parent = "vmbr0.40";
+          subnet = "192.168.40.0/24";
+          gateway = "192.168.40.1";
+          address = "192.168.40.66";
+          # Fixed, so the router's DHCP reservation for the address holds.
+          macAddress = "02:4c:4b:28:00:42";
+        };
+      };
+
       pinchflat = {
         enable = true;
         publicHost = "pinchflat.cyberfighter.space";

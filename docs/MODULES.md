@@ -272,6 +272,7 @@ Example:
 | `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
 | `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,ocr,local.device}`, `memory.server`, `tailnetService.enable`, `secrets.envSecret`, `mlServer.{enable,allowedClients}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
 | `frigate` | `enable`, `configFile`, `mediaDir`, `renderDevice`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `coral.enable`, `secrets.{envSecret,sopsFile}` | NVR with object detection as a compose project whose only interface is a macvlan on the camera VLAN, so the router, not this host, decides who reaches it (traefik included, via a `url` route to the authenticated port 8971); `config.yml` is a host-local seed copied in once, then owned by Frigate; see [Frigate](#frigate-frigate) below | <https://docs.frigate.video/> |
+| `localkit` | `enable`, `publicHost`, `network.{parent,subnet,gateway,address,macAddress}`, `secrets.{envSecret,sopsFile}` | A local stand-in for the PetKit cloud (device HTTP API, device MQTT broker, Garage S3 for camera uploads) that publishes the devices to Home Assistant over its existing broker; the app and broker share one macvlan address on the devices' VLAN, and the admin UI is a docker route on traefik's network; see [Localkit](#localkit-localkit) below | <https://localkit.io/> |
 | `pinchflat` | `enable`, `publicHost`, `downloadsDir`, `secrets.{envSecret,sopsFile}` | Pinchflat-ngx (a maintained fork of Pinchflat) YouTube downloader as a compose project on traefik's network with no published port, so the `routes.pinchflat` docker route is the only way in; there is no login unless `secrets.envSecret` names a sops dotenv with `BASIC_AUTH_USERNAME`/`BASIC_AUTH_PASSWORD` (the app's only auth source: it has no UI for accounts), so leave it null only where everyone who can reach the hostname may control the app. The SQLite database stays on local disk in `/var/lib/pinchflat` (snapshotted before every start; upstream warns WAL is unreliable on NFS); downloads complete in the local `/var/cache/pinchflat` and move to `downloadsDir`, a NAS mount the unit requires, as a whole set. CalVer image tags, so the bump hint widens `pattern=` like paperclip's | <https://github.com/TheBadFella/Pinchflat-NGX/wiki> |
 | `github-runner` | `enable`, `url`, `count`, `extraPackages`, `extraGroups`, `secrets.token`, `tokenFile` | native self-hosted GitHub Actions runner (`services.github-runners`); jobs share the host's `/nix/store` and nix-daemon, so there is no per-job disk budget; always ephemeral since the repo is public — pair with "Require approval for all outside collaborators"; ephemeral runners are exempt from restart-on-switch (`restartIfChanged = false`), since a switch would cancel the job in flight — each picks up a changed unit, including a new `extraPackages` PATH, when its current job ends | <https://mynixos.com/search?q=services.github-runners> |
 | `deptui-agent` | `enable`, `watches.<name>` (`repo`, `branch`/`tag`, `interval`/`cron`, `hosts.<node>` flag sets), `listen.enable`, `gitCryptKeyFile`, `secrets.{listenToken,gitCryptKey}` | unattended deploy-rs runner (wraps `inputs.deptui.nixosModules.deptui-agent`); polls watched repos with `git ls-remote` and deploys from a private clone; runs as its own system user whose self-generated ssh public key sits in `ssh.authorizedKeys`; a watch that sets `git_crypt_key_file = gitCryptKeyFile` gets the base64 `secrets.gitCryptKey` sops secret decoded there at activation; the optional TCP listener exposes only bearer-token-gated kick/status for CI; control socket is group-gated — the primary user is in the group, so `deptui-agent status`/`kick` work without sudo; the listener binds `0.0.0.0:7337` and is opened with `services.deptui-agent.openFirewall` | <https://github.com/jdguillot/deptui> |
@@ -483,6 +484,42 @@ two GPUs give the `/dev/dri/by-path/` name, since renderD numbers follow
 probe order. `coral.enable` binds the whole `/dev/bus/usb` live (the Coral
 re-enumerates with a new device number after its firmware loads) and adds
 the host udev rules.
+
+#### Localkit (`localkit`)
+
+Local control for PetKit devices: Localkit answers the devices in place of
+PetKit's cloud, and Home Assistant sees them through MQTT discovery on the
+broker it already runs. Three choices shape the module.
+
+**One address, two servers.** A converted device makes plain HTTP calls to
+the API on port 80 and opens MQTT over TLS on port 443, both on fixed ports
+at whatever its DNS overrides return. The `broker` service shares the app's
+network namespace (`network_mode: service:localkit`), and the app runs with
+`SSL_MODE=off` so its web server leaves 443 to the broker. So both answer
+on `network.address`, and both overrides point there.
+
+**Macvlan on the devices' VLAN, egress through its gateway.** As with
+Frigate, the container's device-facing interface is a macvlan, so the
+router's rules decide who reaches it, and `gw_priority` makes its default
+route the VLAN's gateway: reaching Home Assistant's broker needs a router
+rule from `network.address`, not a path through this host. Unlike Frigate's
+camera VLAN, the host has its own address on this VLAN, and a host cannot
+reach its own macvlan children, so traefik reaches the admin UI over the
+shared docker network (a `docker` route) instead of a `url` route. Garage
+sits on an internal network with no published ports.
+
+**A fork's moving tag.** The app image is
+`ghcr.io/jdguillot/localkit:local`, a fork's integration branch rebuilt by
+its CI on every push, so the weekly bump reports it as floating and leaves
+it alone; `localkit-compose pull` takes the newest build. The broker only
+publishes a moving `main` tag. Garage is pinned and moves along v2.
+
+Secrets are one sops dotenv under `secrets.envSecret`: the Home Assistant
+broker's host, port and credentials, Garage's RPC secret and the S3 key pair
+it creates on first start (`--default-bucket`), and optionally the camera's
+RTSP credentials. The app generates its own `APP_KEY` on first boot into the
+database directory. `/var/lib/localkit` (the SQLite DB, uploads, logs and
+Garage's data) is local disk, snapshotted before every start.
 
 #### Proxmox (`proxmox`)
 
