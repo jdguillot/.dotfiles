@@ -12,24 +12,6 @@ in
     pia = {
       enable = lib.mkEnableOption "Private Internet Access VPN";
 
-      autoStart = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Automatically start VPN on boot";
-      };
-
-      server = lib.mkOption {
-        type = lib.types.str;
-        default = "us-newjersey.privacy.network";
-        description = "PIA server hostname";
-      };
-
-      port = lib.mkOption {
-        type = lib.types.int;
-        default = 1198;
-        description = "PIA server port";
-      };
-
       credentialsFile = lib.mkOption {
         type = lib.types.str;
         default = "/run/secrets/pia-credentials";
@@ -49,13 +31,13 @@ in
     sops.secrets.pia-credentials = { };
 
     services.openvpn.servers.pia = {
-      autoStart = cfg.pia.autoStart;
+      autoStart = false;
 
       config = ''
         client
         dev tun
         proto udp
-        remote ${cfg.pia.server} ${toString cfg.pia.port}
+        remote us-newjersey.privacy.network 1198
         resolv-retry infinite
         nobind
         persist-key
