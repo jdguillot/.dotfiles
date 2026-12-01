@@ -7,7 +7,9 @@
 
 let
   cfg = config.cyberfighter.features.syncthing;
-  configDir = "${cfg.dataDir}/.config/syncthing";
+  user = config.cyberfighter.system.username;
+  dataDir = "/home/${user}";
+  configDir = "${dataDir}/.config/syncthing";
   guiPort = lib.last (lib.splitString ":" cfg.guiAddress);
   # Name-style secrets by default; the *File options bypass sops entirely.
   effectiveGuiUserFile =
@@ -30,20 +32,6 @@ in
   options.cyberfighter.features.syncthing = {
     enable = lib.mkEnableOption "Syncthing file synchronisation (system service, runs as the main user)";
 
-    user = lib.mkOption {
-      type = lib.types.str;
-      default = config.cyberfighter.system.username;
-      defaultText = lib.literalExpression "config.cyberfighter.system.username";
-      description = "User the daemon runs as; synced folders are owned by this user.";
-    };
-
-    dataDir = lib.mkOption {
-      type = lib.types.path;
-      default = "/home/${cfg.user}";
-      defaultText = lib.literalExpression ''"/home/''${cfg.user}"'';
-      description = "Default parent directory for synced folders.";
-    };
-
     guiAddress = lib.mkOption {
       type = lib.types.str;
       default = "127.0.0.1:8384";
@@ -52,12 +40,6 @@ in
         Tailscale (ts-input accepts before nixos-fw); LAN access additionally
         needs `openGuiFirewall`.
       '';
-    };
-
-    openFirewall = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Open TCP/UDP 22000 (transfers) and UDP 21027 (local discovery).";
     };
 
     openGuiFirewall = lib.mkOption {
@@ -123,10 +105,12 @@ in
 
     services.syncthing = {
       enable = true;
-      inherit (cfg) user dataDir guiAddress;
+      inherit user dataDir;
+      inherit (cfg) guiAddress;
       group = "users";
       inherit configDir;
-      openDefaultPorts = cfg.openFirewall;
+      # TCP/UDP 22000 (transfers) and UDP 21027 (local discovery).
+      openDefaultPorts = true;
       # Devices/folders are managed from the web UI; don't wipe them on rebuild.
       overrideDevices = false;
       overrideFolders = false;
