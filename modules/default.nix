@@ -40,7 +40,6 @@
     ./features/gaze/default.nix
     ./features/vscode/default.nix
     ./features/vpn/default.nix
-    ./features/security/default.nix
     ./features/proxmox/default.nix
     ./features/cachix/default.nix
     ./features/1password/default.nix

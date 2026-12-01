@@ -110,8 +110,6 @@
         secrets.authKey = "tailscale-authkey";
       };
 
-      security.firejail = true;
-
       vpn.pia.enable = true;
     };
 
@@ -149,6 +147,7 @@
   # key this file used to pin by hand.
 
   programs.fish.enable = true;
+  programs.firejail.enable = true;
   boot = {
     initrd = {
       systemd.tpm2.enable = true;
