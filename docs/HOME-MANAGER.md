@@ -84,7 +84,7 @@ Notes:
 | `desktop` | `enable`, `firefox.enable`, `firefox.package`, `bitwarden.enable`, `extraPackages` | desktop applications for user environments |
 | `ssh` | `enable` (default on), `onepass`, `hosts` | SSH client config plus optional encrypted host snippets |
 | `sops` | `enable` | enables the Home Manager `sops-nix` wrapper |
-| `tools` | `enable`, `enableDefault`, `extraPackages` | shared CLI/tool bundle |
+| `tools` | `enable` | shared CLI/tool bundle |
 | `noctalia` | `enable` | Noctalia v5, the fallback shell beside DMS: Home Manager's `programs.noctalia` with nixpkgs' package and a native `config.toml` (validated at build time); GUI changes go to `~/.local/state/noctalia/settings.toml` and override it |
 | `dank` | `enable`, `apps.{monitor,search,calendar}`, `extraQtPackages`, `capture.{enable,repo,target,watch}`, `plugins.{enable,exclude,extra}` | DankMaterialShell plus dgop/dsearch/dcal; `extraQtPackages` puts QML modules that DMS plugins need on the shell's import path; `capture` mirrors DMS's settings.json back into the checkout when the GUI saves; `plugins` deploys the tack-pinned plugin set — see [DESKTOP-STYLES.md](DESKTOP-STYLES.md) |
 | `hermes` | `enable`, `configFile`, `environmentFiles` | the Hermes CLI and its gateway as a systemd user service, through upstream's `homeManagerModules.default` (`HERMES_HOME=~/.hermes`). Credentials stay a system sops secret owned by the user -- the user's age key is not a recipient of `secrets/secrets.yaml` -- passed in `environmentFiles`; the host enables linger. A changed dotenv reaches the gateway on its next start (`systemctl --user restart hermes-agent`) |
