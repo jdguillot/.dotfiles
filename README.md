@@ -81,7 +81,7 @@ System modules live in `modules/`.
 - `cyberfighter.nix.*` - trusted users, substituters, GC, remote builders,
   and extra `nix.conf` settings
 - `cyberfighter.packages.*` - shared package bundles and extra packages
-- `cyberfighter.filesystems.*` - TrueNAS/CIFS mounts and extra file systems
+- `cyberfighter.filesystems.*` - TrueNAS/CIFS mounts
 
 ### Feature namespaces
 

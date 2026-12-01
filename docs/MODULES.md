@@ -200,14 +200,12 @@ Top-level file system helpers, especially for TrueNAS/CIFS mounts.
 Key options:
 
 - `cyberfighter.filesystems.truenas.enable`
-- `cyberfighter.filesystems.truenas.server`
 - `cyberfighter.filesystems.truenas.mounts`
-- `cyberfighter.filesystems.smbCredentials`
-- `cyberfighter.filesystems.extraMounts`
 
 Notes:
 
-- When TrueNAS mounts are enabled, the module creates SMB username/password secrets and renders `/etc/nixos/smb-secrets` through `sops-nix`.
+- When TrueNAS mounts are enabled, the module creates SMB username/password secrets and renders `/etc/nixos/smb-secrets` through `sops-nix`. The server name is fixed in the module.
+- Other mounts go through `fileSystems` directly.
 - The repo's `razer-nixos` host uses this for personal share mounts.
 
 Upstream references:
@@ -221,7 +219,6 @@ Example:
 {
   cyberfighter.filesystems.truenas = {
     enable = true;
-    server = "truenas.example.internal";
     mounts.home = {
       share = "userdata/myuser";
       mountPoint = "/mnt/truenas-home";
