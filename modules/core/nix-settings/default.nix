@@ -39,7 +39,9 @@ in
         SSH timeout per attempt. `--builders ""` on any nix command forces
         local for that invocation. The daemon connects as root, so the
         builder's host key must be pinned via `programs.ssh.knownHosts` and
-        root's SSH to it must be non-interactive (e.g. Tailscale SSH). The
+        root's SSH to it must be non-interactive (e.g. Tailscale SSH; with
+        `services.tailscale` on, each builder is reached through
+        `tailscale nc`, so a bare name always lands on its tailnet address). The
         `sshUser` must be in `trusted-users` on the builder or locally-built
         (unsigned) inputs are refused.
       '';
@@ -102,6 +104,15 @@ in
       # Builders fetch dependencies from the substituters themselves instead
       # of receiving them over the SSH pipe from this machine.
       nix.settings.builders-use-substitutes = lib.mkIf (cfg.remoteBuilders != [ ]) true;
+
+      # A bare builder name races LAN DNS against MagicDNS, and only the
+      # tailnet address answers with Tailscale SSH; tailscaled resolves it.
+      programs.ssh.extraConfig = lib.mkIf config.services.tailscale.enable (
+        lib.concatMapStrings (b: ''
+          Host ${b.hostName}
+            ProxyCommand ${config.services.tailscale.package}/bin/tailscale nc %h %p
+        '') cfg.remoteBuilders
+      );
 
       nix.daemonCPUSchedPolicy = "idle";
       nix.daemonIOSchedClass = "idle";
