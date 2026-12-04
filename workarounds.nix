@@ -139,4 +139,44 @@
   };
   # END WORKAROUND(immich-ml-openvino-v3-4-2)
 
+  # WORKAROUND(nouveau-gp108-oops)
+  nouveau-gp108-oops = {
+    title = "nouveau blacklisted on razer-nixos: it oopses probing the MX150 on 6.18.64";
+    added = "2026-12-04";
+    hosts = [ "razer-nixos" ];
+    problem = ''
+      From kernel 6.18.64 (6.18.62 was fine), nouveau reads 0 MiB of VRAM
+      on the GP108 (GeForce MX150), logs PRIVRING MMIO faults, then oopses
+      in gp102_acr_wpr_patch -> ioread32 while modprobe loads it at boot.
+      The half-probed driver leaves the machine unable to shut down, so it
+      has to be powered off by hand. Suspected cause: 6.18.64's backport of
+      "drm/nouveau/devinit/gf100-: try to avoid double-running vbios
+      scripts" (upstream 2139cb633d48), which can conclude the VBIOS already
+      posted the card and skip the devinit that sets up VRAM. 6.18.65 has
+      no nouveau changes. No upstream report found yet.
+    '';
+    workaround = ''
+      hosts/razer-nixos/configuration.nix blacklists nouveau and adds a
+      udev rule setting power/control=auto on the NVIDIA PCI function, so
+      the PCI core can still runtime-suspend the driverless dGPU.
+    '';
+    files = [ "hosts/razer-nixos/configuration.nix" ];
+    upstream = { };
+    # A newer kernel is only a cue to re-test: no fix is known to target this.
+    resolved = {
+      kind = "package";
+      attr = "linux";
+      minVersion = "6.18.66";
+    };
+    retire = "manual";
+    removal = ''
+      On razer-nixos running the newer kernel, `sudo modprobe nouveau` and
+      check `journalctl -k -b` shows a real VRAM size ("fb: 4096 MiB") and
+      no oops. If clean, delete the fenced block in the host config and
+      this entry, rebuild, reboot, and confirm a normal shutdown. If it
+      still oopses, raise minVersion to the next release instead.
+    '';
+  };
+  # END WORKAROUND(nouveau-gp108-oops)
+
 }

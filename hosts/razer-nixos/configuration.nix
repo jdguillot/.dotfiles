@@ -60,10 +60,15 @@
       };
 
       graphics = {
+        # MX150 (Pascal): closed modules on the last branch that supports it.
+        # Offload keeps niri on the iGPU; run apps with `nvidia-offload`.
         nvidia = {
           enable = false;
+          open = false;
+          driverBranch = "legacy_580";
           prime = {
             enable = true;
+            mode = "offload";
             intelBusId = "PCI:0:2:0";
             nvidiaBusId = "PCI:2:0:0";
           };
@@ -148,6 +153,15 @@
   services.gaze.gui.enable = true;
   services.printing.enable = true;
   programs.firejail.enable = true;
+
+  # WORKAROUND(nouveau-gp108-oops)
+  boot.blacklistedKernelModules = [ "nouveau" ];
+  # Driverless, the PCI core keeps the dGPU in D0 unless runtime PM is allowed.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030200", ATTR{power/control}="auto"
+  '';
+  # END WORKAROUND(nouveau-gp108-oops)
+
   boot = {
     initrd = {
       systemd.tpm2.enable = true;
