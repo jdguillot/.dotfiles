@@ -15,8 +15,31 @@ in
     nvidia = {
       enable = lib.mkEnableOption "Nvidia drivers";
 
+      open = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Use NVIDIA's open kernel modules. They support Turing (RTX 20 /
+          GTX 16) and newer only; Pascal and older need false, and a driver
+          branch that still supports them (`legacy_580`).
+        '';
+      };
+
       prime = {
         enable = lib.mkEnableOption "Nvidia Prime configuration";
+        mode = lib.mkOption {
+          type = lib.types.enum [
+            "sync"
+            "offload"
+          ];
+          default = "sync";
+          description = ''
+            sync: the dGPU renders everything and is always on.
+            offload: the iGPU drives the display and apps opt in with
+            `nvidia-offload`. Only Turing and newer can power the idle dGPU
+            fully off (RTD3); older cards idle at low clocks instead.
+          '';
+        };
         intelBusId = lib.mkOption {
           type = lib.types.str;
           default = "";
@@ -94,7 +117,7 @@ in
           modesetting.enable = true;
           powerManagement.enable = cfg.nvidia.powerManagement;
           powerManagement.finegrained = false;
-          open = true;
+          inherit (cfg.nvidia) open;
           nvidiaSettings = true;
           package = config.boot.kernelPackages.nvidiaPackages.${cfg.nvidia.driverBranch};
         };
@@ -107,7 +130,11 @@ in
 
       (lib.mkIf (cfg.nvidia.enable && cfg.nvidia.prime.enable) {
         hardware.nvidia.prime = {
-          sync.enable = true;
+          sync.enable = cfg.nvidia.prime.mode == "sync";
+          offload = {
+            enable = cfg.nvidia.prime.mode == "offload";
+            enableOffloadCmd = cfg.nvidia.prime.mode == "offload";
+          };
           inherit (cfg.nvidia.prime) intelBusId;
           inherit (cfg.nvidia.prime) nvidiaBusId;
         };
