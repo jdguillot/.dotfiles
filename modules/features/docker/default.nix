@@ -49,6 +49,20 @@ in
 
     virtualisation.docker.enable = true;
 
+    # Image bumps leave the old tags behind; without this, /var/lib/docker
+    # grows until the root fs fills. Volumes are never pruned (container
+    # data), only images, stopped containers, networks and build cache that
+    # have been unused for a week, so a rollback can still find its image.
+    virtualisation.docker.autoPrune = {
+      enable = true;
+      dates = "weekly";
+      flags = [
+        "--all"
+        "--filter"
+        "until=168h"
+      ];
+    };
+
     environment.systemPackages = with pkgs; [
       dive # look into docker image layers
       docker-compose # start group of containers for dev
