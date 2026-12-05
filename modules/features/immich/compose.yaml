@@ -43,11 +43,11 @@ services:
 
     volumes:
       # /data is the NAS export: library/ (per-user mounts below it come
-      # from the module's override file), upload/, profile/, backups/.
+      # from the module's override file), upload/, profile/, backups/,
+      # encoded-video/ (grows with the library; played one file at a time).
       - "@DATA_DIR@:/data"
-      # Regenerable and latency-sensitive: local disk, not the NAS.
+      # Regenerable and latency-sensitive (every grid scroll): local disk.
       - "@STATE_DIR@/thumbs:/data/thumbs"
-      - "@STATE_DIR@/encoded-video:/data/encoded-video"
       - /etc/immich/immich-config.yaml:/config/immich-config.yaml:ro
       - /etc/localtime:/etc/localtime:ro
 

@@ -294,9 +294,9 @@ then, with the storage template on, moves them to
 
 | Container path | Source | Why |
 | --- | --- | --- |
-| `/data` | `dataDir` (NAS export) | staging, profile pictures, DB dumps, the `library/` root |
+| `/data` | `dataDir` (NAS export) | staging, profile pictures, DB dumps, the `library/` root, `encoded-video/` (transcodes grow with the library; on a 200G root they filled the disk) |
 | `/data/library/<label>` | `libraries.<label>` (one NAS export per user) | that user's originals, on their own export |
-| `/data/thumbs`, `/data/encoded-video` | `/var/lib/immich` (local disk) | regenerable, latency-sensitive |
+| `/data/thumbs` | `/var/lib/immich` (local disk) | regenerable, latency-sensitive |
 | Postgres data | `/var/lib/immich/postgres` (local disk) | upstream does not support Postgres on NFS |
 | Job queue (Valkey) | `/var/lib/immich/redis` (local disk) | pending jobs survive a container recreate; upstream's compose has no volume here and loses the queue on every `down`/deploy |
 

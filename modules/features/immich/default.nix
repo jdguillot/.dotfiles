@@ -26,7 +26,7 @@ let
   etcDir = "/etc/immich";
 
   # Local disk: postgres/ (unsupported on NFS upstream), redis/ (the job
-  # queue), thumbs/, encoded-video/ and the ML model cache. Only postgres/ is
+  # queue), thumbs/ and the ML model cache. Only postgres/ is
   # state a rebuild cannot recreate; the nightly dump in dataDir/backups
   # covers it.
   stateDir = "/var/lib/immich";
@@ -365,7 +365,6 @@ in
         "h ${stateDir}/postgres - - - - +C"
         "d ${stateDir}/redis 0755 - - -"
         "d ${stateDir}/thumbs 0755 root root -"
-        "d ${stateDir}/encoded-video 0755 root root -"
         "d ${stateDir}/model-cache 0755 root root -"
       ];
 
