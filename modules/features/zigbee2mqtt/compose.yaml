@@ -1,0 +1,34 @@
+services:
+  zigbee2mqtt:
+    image: koenkk/zigbee2mqtt:2.13.0
+    container_name: zigbee2mqtt
+    restart: "no"
+
+    environment:
+      TZ: "@TZ@"
+
+    # configuration.yaml (MQTT credentials, network key) lives in the state
+    # directory: zigbee2mqtt rewrites it itself, so it is not a repo file.
+    volumes:
+      - "@STATE_DIR@:/app/data"
+      # Adapter discovery.
+      - /run/udev:/run/udev:ro
+
+    devices:
+      - "@ADAPTER@:/dev/ttyUSB0"
+
+    ports:
+      - "@FRONTEND_PORT@:8080"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - "@NETWORK@"
+
+networks:
+  "@NETWORK@":
+    external: true

@@ -15,6 +15,7 @@ There are three main secret flows:
 | `.sops.yaml` | recipient and creation-rule configuration |
 | `secrets/secrets.yaml` | shared system/host secrets |
 | `secrets/secrets_common.yaml` | shared Home Manager and identity secrets; personal info, no credentials (the traefik module also reads its ACME email from here) |
+| `secrets/homarr.yaml` | `homarr-env` for thkpd-pve1's Homarr. A separate file because it was added from a machine that can encrypt to the `secrets/` recipients but not decrypt `secrets.yaml`; it can be folded in with the recovery key |
 | `home/modules/features/ssh/ssh-hosts.yaml` | encrypted SSH host snippets for Home Manager |
 | `hosts/work-nix-wsl/100-PKROOTCA290-CA.yaml` | host-local work CA secret used by `work-nix-wsl` |
 

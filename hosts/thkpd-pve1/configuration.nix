@@ -97,7 +97,7 @@ in
       attic = {
         enable = true;
         apiEndpoint = "https://attic.cyberfighter.space/";
-        # 8085 is published by a hand-run docker container on this host.
+        # 8085 is zigbee2mqtt's published frontend.
         port = 8095;
         storage = "local";
         localPath = "/mnt/attic-storage";
@@ -195,6 +195,32 @@ in
           "192.168.101.39"
           "192.168.101.35"
         ];
+      };
+
+      homarr = {
+        enable = true;
+        publicHost = "homarr.cyberfighter.space";
+        secrets.sopsFile = ../../secrets/homarr.yaml;
+      };
+
+      forgejo = {
+        enable = true;
+        publicHost = "git.cyberfighter.space";
+        registration = true;
+      };
+
+      zigbee2mqtt = {
+        enable = true;
+        publicHost = "zigbee.cyberfighter.space";
+        adapter = "/dev/serial/by-id/usb-Nabu_Casa_ZBT-2_DCB4D90CBB34-if00";
+      };
+
+      # LAN DNS; the host itself resolves through the router (static
+      # resolv.conf), so it keeps working while this is down.
+      pihole = {
+        enable = true;
+        publicHost = "pihole1.cyberfighter.space";
+        extraHosts = [ "pihole1-iot.cyberfighter.space" ];
       };
 
       pinchflat = {

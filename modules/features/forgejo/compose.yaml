@@ -1,0 +1,76 @@
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:16.0.2
+    container_name: forgejo
+    restart: "no"
+
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO__server__DOMAIN: "@PUBLIC_HOST@"
+      FORGEJO__server__ROOT_URL: "https://@PUBLIC_HOST@/"
+      FORGEJO__server__SSH_DOMAIN: "@PUBLIC_HOST@"
+      # Advertised in clone URLs; must match the published port below.
+      FORGEJO__server__SSH_PORT: "@SSH_PORT@"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__service__DISABLE_REGISTRATION: "@DISABLE_REGISTRATION@"
+      # Package/container registry: no per-owner size cap.
+      FORGEJO__packages__LIMIT_TOTAL_OWNER_SIZE: "-1"
+
+    volumes:
+      - "@STATE_DIR@/data:/data"
+      - /etc/localtime:/etc/localtime:ro
+
+    # Git over SSH only; HTTP(S) and the registry go through traefik.
+    ports:
+      - "@SSH_PORT@:22"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - "@NETWORK@"
+
+  runner:
+    image: code.forgejo.org/forgejo/runner:9.1.1
+    container_name: forgejo-runner
+    restart: "no"
+    # The daemon exits on its first failed call to the instance, and
+    # nothing restarts it (restart: "no"), so wait for a healthy forgejo.
+    depends_on:
+      forgejo:
+        condition: service_healthy
+    # Root: job containers are started through the host docker socket.
+    user: "0:0"
+    command: forgejo-runner daemon --config /config.yml
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+
+    volumes:
+      # .runner (the registration) and the action cache.
+      - "@STATE_DIR@/runner:/data"
+      - /etc/forgejo/runner.yml:/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - "@NETWORK@"
+
+networks:
+  "@NETWORK@":
+    external: true

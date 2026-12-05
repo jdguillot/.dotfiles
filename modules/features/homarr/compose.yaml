@@ -1,0 +1,28 @@
+services:
+  homarr:
+    image: ghcr.io/homarr-labs/homarr:v1.74.0
+    container_name: homarr
+    restart: "no"
+
+    # SECRET_ENCRYPTION_KEY: encrypts the integration credentials in the
+    # database; losing it loses those, not the boards.
+    env_file:
+      - "@RUNTIME_ENV@"
+
+    volumes:
+      - "@STATE_DIR@:/appdata"
+      # Docker integration: container status and start/stop from boards.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - "@NETWORK@"
+
+networks:
+  "@NETWORK@":
+    external: true

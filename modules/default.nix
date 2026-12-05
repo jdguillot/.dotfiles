@@ -30,6 +30,10 @@
     ./features/localkit/default.nix
     ./features/pinchflat/default.nix
     ./features/upsnap/default.nix
+    ./features/homarr/default.nix
+    ./features/forgejo/default.nix
+    ./features/zigbee2mqtt/default.nix
+    ./features/pihole/default.nix
     ./features/tailscale/default.nix
     ./features/traefik/default.nix
     ./features/searxng/default.nix

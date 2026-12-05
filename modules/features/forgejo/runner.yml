@@ -1,0 +1,21 @@
+# forgejo-runner daemon config; unset keys take upstream defaults
+# (`forgejo-runner generate-config` prints them all).
+log:
+  level: info
+  job_level: info
+
+runner:
+  # Registration written by `forgejo-runner register`, relative to /data.
+  file: .runner
+  capacity: 1
+  timeout: 3h
+  shutdown_timeout: 3h
+  fetch_timeout: 5s
+  fetch_interval: 2s
+  report_interval: 1s
+
+cache:
+  enabled: true
+
+container:
+  privileged: false

@@ -94,7 +94,8 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
 - Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`,
   `helixnotes`
 - Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
-  `immich`, `frigate`, `localkit`, `pinchflat`, `upsnap`, `github-runner`, `sops`,
+  `immich`, `frigate`, `localkit`, `pinchflat`, `upsnap`, `homarr`, `forgejo`,
+  `zigbee2mqtt`, `pihole`, `github-runner`, `sops`,
   `proxmox`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
