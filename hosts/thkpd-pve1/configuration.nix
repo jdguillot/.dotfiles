@@ -209,7 +209,6 @@ in
       forgejo = {
         enable = true;
         publicHost = "git.cyberfighter.space";
-        registration = true;
       };
 
       zigbee2mqtt = {
