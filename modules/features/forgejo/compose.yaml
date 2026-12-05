@@ -42,7 +42,7 @@ services:
       - "@NETWORK@"
 
   runner:
-    image: code.forgejo.org/forgejo/runner:9.1.1
+    image: code.forgejo.org/forgejo/runner:13.3.0
     container_name: forgejo-runner
     restart: "no"
     # The daemon exits on its first failed call to the instance, and

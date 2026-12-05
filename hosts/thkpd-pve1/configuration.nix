@@ -160,6 +160,9 @@ in
         # The Iris Xe; renderD numbers can swap with the Quadro present.
         renderDevice = "/dev/dri/by-path/pci-0000:00:02.0-render";
         publicHost = "frigate.cyberfighter.space";
+        # Coral USB as the detector; config.yml's commented `ov` block is
+        # the OpenVINO fallback.
+        coral.enable = true;
         network = {
           parent = "vmbr0.30";
           subnet = "192.168.30.0/26";
