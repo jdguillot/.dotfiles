@@ -88,15 +88,6 @@ in
             url = "https://unifi-os.cyberfighter.space:11443";
             auth = "none";
           };
-          # Hand-run container on this host, so a file fragment against the
-          # published port (8090, allowed in the firewall below) rather than
-          # labels; upSnapp has its own login, so no basic auth.
-          upsnap = {
-            host = "upsnap.cyberfighter.space";
-            backend = "host";
-            port = 8090;
-            auth = "none";
-          };
         };
       };
 
@@ -193,6 +184,17 @@ in
           # Fixed, so the router's DHCP reservation for the address holds.
           macAddress = "02:4c:4b:28:00:42";
         };
+      };
+
+      upsnap = {
+        enable = true;
+        publicHost = "upsnap.cyberfighter.space";
+        scanRange = "192.168.101.0/24";
+        # This host's Pi-hole, then the secondary.
+        dns = [
+          "192.168.101.39"
+          "192.168.101.35"
+        ];
       };
 
       pinchflat = {
@@ -399,7 +401,6 @@ in
     in
     {
       extraCommands = ''
-        iptables -A nixos-fw -s 172.18.0.0/16 -p tcp --dport 8090 -j nixos-fw-accept
         ip46tables -I nixos-fw 1 -i vmbr0.40 -m conntrack --ctstate NEW -j nixos-fw-refuse
         ${lib.concatMapStringsSep "\n" (
           r: "${ensure "iptables" "FORWARD" r}\n${ensure "ip6tables" "FORWARD" r}"

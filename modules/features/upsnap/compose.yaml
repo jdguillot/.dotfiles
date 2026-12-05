@@ -1,0 +1,29 @@
+services:
+  upsnap:
+    image: ghcr.io/seriousm4x/upsnap:5.7.3
+    container_name: upsnap
+    restart: "no"
+    # Host network: Wake-on-LAN magic packets are broadcasts on the LAN.
+    network_mode: host
+    cap_drop:
+      - ALL
+    cap_add:
+      # Privileged ping and the nmap device scan.
+      - NET_RAW
+
+    environment:
+      TZ: "@TZ@"
+      UPSNAP_HTTP_LISTEN: "0.0.0.0:@PORT@"
+      UPSNAP_SCAN_RANGE: "@SCAN_RANGE@"
+
+    # Name resolution for scanned devices.
+    dns: @DNS@
+
+    volumes:
+      - "@STATE_DIR@:/app/pb_data"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

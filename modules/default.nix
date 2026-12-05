@@ -29,6 +29,7 @@
     ./features/frigate/default.nix
     ./features/localkit/default.nix
     ./features/pinchflat/default.nix
+    ./features/upsnap/default.nix
     ./features/tailscale/default.nix
     ./features/traefik/default.nix
     ./features/searxng/default.nix
