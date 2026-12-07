@@ -88,6 +88,16 @@ in
             url = "https://unifi-os.cyberfighter.space:11443";
             auth = "none";
           };
+          # Z-Wave JS UI inside the Home Assistant VM (proxmox 106), which
+          # holds the ZWA-2 by USB passthrough. Needs the core_zwave_js
+          # app's 8091/tcp published on the VM. Basic auth: the UI has no
+          # login of its own.
+          zwave = {
+            host = "zwave.cyberfighter.space";
+            backend = "url";
+            url = "http://homeassistant.cyberfighter.space:8091";
+            auth = "basic";
+          };
         };
       };
 
