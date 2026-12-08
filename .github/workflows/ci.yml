@@ -293,6 +293,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Preflight
         run: .github/scripts/preflight.sh deptui-agent jq
+      - name: Does this deploy update the agent?
+        # Read before the kick, while the old agent still runs.
+        run: .github/scripts/agent-update.sh >> "$GITHUB_ENV"
       - name: Kick deptui-agent
         run: |
           deptui-agent kick --watch fleet

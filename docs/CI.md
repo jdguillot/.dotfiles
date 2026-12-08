@@ -144,6 +144,15 @@ formatting  (independent; gates nothing)
   state that will not change on its own (failed or held at this revision,
   paused, offline). The result is a table in the job summary.
 
+  When the revision changes the agent's own package, the self-deploy
+  restarts it and its socket is briefly gone. Before the kick,
+  `.github/scripts/agent-update.sh` compares the store path in the running
+  agent's `ExecStart` with the package this checkout evaluates to for the
+  runner's host, and sets `AGENT_UPDATE` for the job; with it set, the
+  verify step keeps polling through an unanswered socket until its timeout
+  instead of failing. Without it, an agent that does not answer fails the
+  job at once.
+
   A host whose deploy **failed** fails the job with an `::error::`. The
   agent records `failed` only when the deploy itself broke, and a failure
   during activation means deploy-rs rolled the host back: the tree built, but

@@ -44,7 +44,18 @@ unsettled() {
 
 deadline=$(( $(date +%s) + timeout ))
 while :; do
-  status=$(deptui-agent status --json)
+  # An agent that is updating itself restarts mid-run and its socket is gone
+  # for a moment (agent-update.sh sets AGENT_UPDATE). Any other failure to
+  # answer is real.
+  if ! status=$(deptui-agent status --json); then
+    if [ "${AGENT_UPDATE:-false}" = true ] && [ "$(date +%s)" -lt "$deadline" ]; then
+      echo "deptui-agent not answering; it is restarting for its own update, waiting"
+      sleep "$interval"
+      continue
+    fi
+    echo "::error::deptui-agent did not answer$([ "${AGENT_UPDATE:-false}" = true ] && echo " within ${timeout}s of its update")"
+    exit 1
+  fi
   [ "$(unsettled "$status")" -eq 0 ] && break
   if [ "$(date +%s)" -ge "$deadline" ]; then
     echo "::warning::hosts still working ${timeout}s after the kick; reporting what has landed"
