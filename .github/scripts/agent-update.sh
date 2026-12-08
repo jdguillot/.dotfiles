@@ -10,10 +10,10 @@
 # missed failure.
 set -uo pipefail
 
-host=$(hostname)
+host=$(cat /proc/sys/kernel/hostname)
 running=$(systemctl show -p ExecStart --value deptui-agent.service 2>/dev/null \
   | grep -oE '/nix/store/[a-z0-9]{32}-deptui-agent-[^/ ;]+' | head -1)
-next=$(nix eval --raw ".#nixosConfigurations.$host.config.services.deptui-agent.package" 2>/dev/null)
+next=$(nix eval --raw ".#nixosConfigurations.$host.config.services.deptui-agent.package")
 
 if [ -n "$running" ] && [ -n "$next" ] && [ "$running" = "$next" ]; then
   echo "deptui-agent unchanged on $host ($running)" >&2
