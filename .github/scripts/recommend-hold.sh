@@ -68,7 +68,7 @@ request=$(jq -n \
   }')
 
 response=$(curl -fsS --max-time 1800 "$OLLAMA_URL/api/chat" \
-  -H 'Content-Type: application/json' -d "$request") || skip "ollama request failed"
+  -H 'Content-Type: application/json' --data-binary @- <<<"$request") || skip "ollama request failed"
 
 content=$(jq -r '.message.content // empty' <<<"$response")
 [ -n "$content" ] || skip "empty completion"
