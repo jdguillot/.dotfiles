@@ -1,5 +1,6 @@
 services:
   forgejo:
+    # bump: repo=forgejo:codeberg.org/forgejo/forgejo notes-url=https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/release-notes-published/{version}.md
     image: codeberg.org/forgejo/forgejo:16.0.2
     container_name: forgejo
     restart: "no"
@@ -42,6 +43,7 @@ services:
       - "@NETWORK@"
 
   runner:
+    # bump: repo=forgejo:code.forgejo.org/forgejo/runner
     image: code.forgejo.org/forgejo/runner:13.3.0
     container_name: forgejo-runner
     restart: "no"

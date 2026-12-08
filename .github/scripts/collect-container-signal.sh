@@ -100,7 +100,11 @@ inventory() {
 #   source=<path>          beside the followed image's release; the path
 #   service=<name>         and service in the followed project's repository
 #   pattern=<regex>        the tags a bump may take, instead of the derived one
-#   repo=github:owner/repo the project to read, instead of the image's label
+#   repo=github:owner/repo the project to read, instead of the image's label;
+#   repo=forgejo:host/owner/repo  or one on a Forgejo/Gitea forge (Codeberg)
+#   notes-url=<url>        the release notes live in a file, not the release
+#                          body; {tag} and {version} (tag minus a leading v)
+#                          are filled per release
 #   notes-start=<regex>    drop release-note text before this (a preamble);
 #                          a release without it keeps its body and is flagged
 #   context=<path,...>     extra files to show the model
@@ -184,6 +188,22 @@ registry_tags() {
     case "$next" in /*) url="https://$host$next" ;; *) url="$next" ;; esac
   done
   rm -f "$hdrs"
+}
+
+# A list endpoint of a Forgejo/Gitea API, paged up to `want` items. The
+# server caps a page (Codeberg: 50), so `limit` alone does not reach it.
+# Its release and issue objects carry the fields read below under GitHub's
+# names; reactions are the one thing missing.
+forgejo_list() {
+  local host="$1" endpoint="$2" want="$3" page=1 got all='[]' sep
+  case "$endpoint" in *\?*) sep='&' ;; *) sep='?' ;; esac
+  while [ "$(jq 'length' <<<"$all")" -lt "$want" ]; do
+    got=$(curl -fsS --max-time 60 "${RETRY[@]}" "https://$host/api/v1/$endpoint${sep}limit=50&page=$page" 2>/dev/null) || break
+    [ "$(jq 'length' <<<"$got")" -gt 0 ] || break
+    all=$(jq -c -s '.[0] + .[1]' <(printf '%s' "$all") <(printf '%s' "$got"))
+    page=$((page + 1))
+  done
+  jq -c --argjson n "$want" '.[0:$n]' <<<"$all"
 }
 
 # What is behind a tag: the platforms it has images for, and the source
@@ -326,15 +346,28 @@ while IFS=$'\t' read -r file lineno service ref hint; do
   IFS=$'\t' read -r cur_platforms source <<<"$(inspect_tag "$host" "$path" "$tag")"
   repo=$(hint_get "$hint" repo)
   slug=""
+  forge=""
   if [ -n "$repo" ]; then
-    case "$repo" in github:*) slug="${repo#github:}" ;; *) echo "container-signal: $name: repo hint '$repo' is not github:, not read" >&2 ;; esac
+    case "$repo" in
+      github:*)
+        forge=github
+        slug="${repo#github:}"
+        ;;
+      forgejo:*/*/*)
+        forge="${repo#forgejo:}"
+        forge="${forge%%/*}"
+        slug="${repo#forgejo:*/}"
+        ;;
+      *) echo "container-signal: $name: repo hint '$repo' is neither github: nor forgejo:, not read" >&2 ;;
+    esac
   elif [[ "$source" == https://github.com/* ]]; then
+    forge=github
     slug=$(sed -E 's#https://github\.com/([^/]+/[^/#?]+).*#\1#; s/\.git$//' <<<"$source")
   fi
-  rec=$(jq --arg s "$slug" --arg src "$source" '.slug = $s | .source = $src' <<<"$rec")
+  rec=$(jq --arg s "$slug" --arg fg "$forge" --arg src "$source" '.slug = $s | .forge = $fg | .source = $src' <<<"$rec")
   {
     echo "- pinned: **$tag** (platforms: $cur_platforms)"
-    if [ -n "$slug" ]; then echo "- release notes and issues read from \`github:$slug\`$([ -n "$repo" ] && echo ' (hint)' || echo " (the image's source label)")"
+    if [ -n "$slug" ]; then echo "- release notes and issues read from \`$([ "$forge" = github ] && echo "github:$slug" || echo "forgejo:$forge/$slug")\`$([ -n "$repo" ] && echo ' (hint)' || echo " (the image's source label)")"
     elif [ -n "$source" ]; then echo "- source label \`$source\` is not a GitHub repository; no release notes read (a \`repo=\` hint would name one)"
     else echo "- no source label on the image; no release notes read (a \`repo=\` hint would name a repository)"; fi
   } >> "$digest"
@@ -350,7 +383,10 @@ while IFS=$'\t' read -r file lineno service ref hint; do
     f_rec=$(jq -c --arg i "$follows" '[.[] | select(.image == $i)] | first // empty' <<<"$results")
     f_target=$(jq -r '.target // .current // empty' <<<"$f_rec")
     f_slug=$(jq -r '.slug // empty' <<<"$f_rec")
-    [ -n "$slug" ] && [ -n "$repo" ] && f_slug="$slug"
+    f_forge=$(jq -r '.forge // empty' <<<"$f_rec")
+    [ -n "$slug" ] && [ -n "$repo" ] && { f_slug="$slug"; f_forge="$forge"; }
+    # Upstream's compose file is read through the GitHub API only.
+    [ "$f_forge" = github ] || f_slug=""
     rec=$(jq --arg f "$follows" '.track = "upstream-compose" | .follows = $f' <<<"$rec")
     echo "- follows \`$follows\` ($(jq -r '.state // "not found above"' <<<"$f_rec"), ${f_target:-?}): takes the tag \`$f_slug/${src_path:-?}\` names for service \`${src_service:-?}\` at that release" >> "$digest"
     if [ -z "$f_target" ] || [ -z "$f_slug" ] || [ -z "$src_path" ] || [ -z "$src_service" ]; then
@@ -428,7 +464,11 @@ while IFS=$'\t' read -r file lineno service ref hint; do
   echo "pinned $tag; $(jq 'length' <<<"$candidates") tag(s) match $pattern, newest ${newest:-none}"
 
   releases='[]'
-  [ -z "$slug" ] || releases=$(gh api "repos/$slug/releases?per_page=$RELEASE_FETCH" 2>/dev/null || echo '[]')
+  if [ "$forge" = github ]; then
+    releases=$(gh api "repos/$slug/releases?per_page=$RELEASE_FETCH" 2>/dev/null || echo '[]')
+  elif [ -n "$forge" ]; then
+    releases=$(forgejo_list "$forge" "repos/$slug/releases" "$RELEASE_FETCH")
+  fi
   K=$(jq -n --arg c "$tag" "$KEY"'$c | key | length')
   min_age=$(hint_get "$hint" min-age)
   [ -n "$min_age" ] || min_age="$MIN_AGE_DAYS"
@@ -498,6 +538,28 @@ while IFS=$'\t' read -r file lineno service ref hint; do
           | select(((.tag_name | key)[0:$k]) <= (($t | key)[0:$k])) ]
     | sort_by(.tag_name | key)' <<<"$releases")
   n_window=$(jq 'length' <<<"$window")
+  # A project whose release body only links its notes (Forgejo) has them
+  # read from `notes-url=`; a release whose file does not answer keeps the
+  # link it has.
+  notes_url=$(hint_get "$hint" notes-url)
+  if [ -n "$notes_url" ] && [ "$n_window" -gt 0 ]; then
+    bodies=$(mktemp)
+    echo '{}' > "$bodies"
+    while IFS= read -r rt; do
+      u="${notes_url//\{tag\}/$rt}"
+      u="${u//\{version\}/${rt#v}}"
+      if nb=$(curl -fsS --max-time 60 "${RETRY[@]}" "$u" 2>/dev/null) && [ -n "$nb" ]; then
+        jq --arg t "$rt" --rawfile b <(printf '%s' "$nb") '.[$t] = $b' "$bodies" > "$bodies.new" && mv "$bodies.new" "$bodies"
+      else
+        echo "container-signal: $name: no notes at $u; the release body stays" >&2
+      fi
+    done < <(jq -r '.[].tag_name' <<<"$window")
+    window=$(jq -c --slurpfile b "$bodies" 'map(.body = ($b[0][.tag_name] // .body))' <<<"$window")
+    rm -f "$bodies"
+  fi
+  # HTML comments are invisible on a rendered release page and can be most
+  # of its bytes (Forgejo's notes carry each entry again in base64).
+  window=$(jq -c 'map(.body = ((.body // "") | gsub("<!--.*?-->"; ""; "p")))' <<<"$window")
   # Per release: the notes as the model reads them, what was cut to get
   # there, and the sections upstream marks as needing the reader, taken
   # from the whole body before any cap and quoted in the pull request.
@@ -578,7 +640,7 @@ while IFS=$'\t' read -r file lineno service ref hint; do
       echo ""
     } >> "$digest"
   elif [ -n "$slug" ]; then
-    echo "_No GitHub release maps to the tags between $tag and $target (the project may tag without releasing, or the window starts before the $RELEASE_FETCH releases read)._" >> "$digest"
+    echo "_No release maps to the tags between $tag and $target (the project may tag without releasing, or the window starts before the $RELEASE_FETCH releases read)._" >> "$digest"
     echo "" >> "$digest"
   fi
 
@@ -589,28 +651,39 @@ while IFS=$'\t' read -r file lineno service ref hint; do
       [ .[] | select((.draft | not) and (.prerelease | not))
             | select(((.tag_name | key)[0:$k]) == (($cur | key)[0:$k]))
             | .published_at ] | sort | first // empty' <<<"$releases")
-    [ -n "$since" ] || since=$(date -u -d "$FALLBACK_DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
+    [ -n "$since" ] || since="$FALLBACK_DAYS days ago"
+    # In UTC: Forgejo dates carry an offset whose `+` a query string reads
+    # as a space, and the comparisons below are on strings.
+    since=$(date -u -d "$since" +%Y-%m-%dT%H:%M:%SZ)
 
     # Loudest first, as collect-package-signal.sh does: many people on one
-    # thread is what a release being on fire looks like.
-    loud=$(gh api -X GET search/issues \
-      -f q="repo:$slug created:>=${since%%T*}" \
-      -f sort=comments -f order=desc -f per_page="$LOUD_SHOW" 2>/dev/null || echo '{}')
+    # thread is what a release being on fire looks like. A Forgejo forge has
+    # no comment-sorted search, so its threads touched since are ranked here.
+    if [ "$forge" = github ]; then
+      loud=$(gh api -X GET search/issues \
+        -f q="repo:$slug created:>=${since%%T*}" \
+        -f sort=comments -f order=desc -f per_page="$LOUD_SHOW" 2>/dev/null || echo '{}')
+      issues=$(gh api "repos/$slug/issues?state=all&sort=updated&direction=desc&per_page=$ISSUE_SHOW&since=$since" 2>/dev/null || echo '[]')
+    else
+      touched=$(forgejo_list "$forge" "repos/$slug/issues?state=all&since=$since" 100)
+      loud=$(jq -c --arg s "$since" --argjson n "$LOUD_SHOW" \
+        '{ items: ([ .[] | select(.created_at >= $s) ] | sort_by(-.comments) | .[0:$n]) }' <<<"$touched")
+      issues=$(jq -c --argjson n "$ISSUE_SHOW" 'sort_by(.updated_at) | reverse | .[0:$n]' <<<"$touched")
+    fi
     if [ "$(jq '.items | length // 0' <<<"$loud")" -gt 0 ]; then
       {
         echo "### most discussed, filed since ${since%%T*}"
         echo ""
         jq -r '.items[] | "- [" + (if .pull_request then "PR" else "issue" end) + " " + .state + "] "
                + .title
-               + " (" + (.comments | tostring) + " comments, "
-               + (.reactions.total_count | tostring) + " reactions)"
+               + " (" + (.comments | tostring) + " comments"
+               + (if .reactions then ", " + (.reactions.total_count | tostring) + " reactions" else "" end) + ")"
                + " " + .html_url' <<<"$loud"
         echo ""
       } >> "$digest"
     fi
     n_loud=$(jq '[.items[]? | select(.comments >= 5)] | length' <<<"$loud")
 
-    issues=$(gh api "repos/$slug/issues?state=all&sort=updated&direction=desc&per_page=$ISSUE_SHOW&since=$since" 2>/dev/null || echo '[]')
     n_issues=$(jq 'length' <<<"$issues")
     if [ "$n_issues" -gt 0 ]; then
       {
@@ -644,20 +717,20 @@ while IFS=$'\t' read -r file lineno service ref hint; do
   rec=$(jq --arg t "$target" --arg pub "$target_published" --arg age "$target_age" \
     --arg pl "$platforms" --argjson ok "$ok" --argjson y "$young" \
     --argjson rel "$n_window" --argjson iss "$n_issues" --argjson loud "$n_loud" \
-    --argjson notes "${notes_json:-[]}" --arg slug "$slug" \
+    --slurpfile notes <(printf '%s' "${notes_json:-[]}") --arg slug "$slug" \
     '.state = "changed" | .target = $t | .platforms = $pl | .platform_ok = $ok | .young = $y
      | .release_date = (if $pub == "" then null else $pub[0:10] end)
      | .age_days = (if $age == "" then null else ($age | tonumber) end)
      | .releases = $rel | .issues = $iss | .busy_threads = $loud
      # What the pull request quotes, and what the evidence could not show.
-     | .required = [ $notes[] | .tag as $tag | .required[] | { tag: $tag, heading, text } ]
+     | .required = [ $notes[0][] | .tag as $tag | .required[] | { tag: $tag, heading, text } ]
      | .gaps = {
          no_source: ($slug == ""),
          no_releases: ($slug != "" and $rel == 0),
-         empty: [ $notes[] | select(.shown and .empty) | .tag ],
-         trimmed: [ $notes[] | select(.shown and .trimmed) | { tag, chars } ],
-         marker_missing: [ $notes[] | select(.marker_missing) | .tag ],
-         unshown: [ $notes[] | select(.shown | not) | .tag ] }' <<<"$rec")
+         empty: [ $notes[0][] | select(.shown and .empty) | .tag ],
+         trimmed: [ $notes[0][] | select(.shown and .trimmed) | { tag, chars } ],
+         marker_missing: [ $notes[0][] | select(.marker_missing) | .tag ],
+         unshown: [ $notes[0][] | select(.shown | not) | .tag ] }' <<<"$rec")
   results=$(jq --argjson r "$rec" '. + [$r]' <<<"$results")
   echo "::endgroup::"
 done < <(inventory)

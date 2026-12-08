@@ -93,8 +93,8 @@ if has "$sig/containers.json"; then
   into blind < <(jq -r '.[] | select(.state == "unknown")
     | "`\(.name)` could not be checked for a newer tag" + (if (.note // "") != "" then ": \(.note)" else "" end) + "."' "$sig/containers.json")
   into blind < <(jq -r '.[] | (.gaps // {}) as $g | .name as $n
-    | (if $g.no_source then "`\($n)`: the image names no GitHub repository, so no release notes or issues were read for the bump." else empty end),
-      (if $g.no_releases then "`\($n)`: no GitHub release maps to the tags it steps through; the bump was taken without notes." else empty end),
+    | (if $g.no_source then "`\($n)`: the image names no repository the scan can read (GitHub, or Forgejo through a `repo=` hint), so no release notes or issues were read for the bump." else empty end),
+      (if $g.no_releases then "`\($n)`: no release maps to the tags it steps through; the bump was taken without notes." else empty end),
       (if ($g.empty // [] | length) > 0 then "`\($n)`: \($g.empty | length) release(s) in the window have no notes at all (\($g.empty | join(", ")))." else empty end),
       (if ($g.unshown // [] | length) > 0 then "`\($n)`: the window is longer than the model is shown; it read no notes for \($g.unshown | join(", "))." else empty end),
       (if ($g.marker_missing // [] | length) > 0 then "`\($n)`: its `notes-start` hint no longer matches upstream'"'"'s release notes; fix it in `\(.file)`." else empty end)' <<<"$bumped")

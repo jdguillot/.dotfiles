@@ -4,7 +4,7 @@
 services:
   frigate:
     # 0.x minors are breaking: patch releases only.
-    # bump: pattern=^0\.18\.[0-9]+$
+    # bump: pattern=^0\.18\.[0-9]+$ repo=github:blakeblackshear/frigate
     image: ghcr.io/blakeblackshear/frigate:0.18.3
     container_name: frigate
     # The systemd unit owns the lifecycle.

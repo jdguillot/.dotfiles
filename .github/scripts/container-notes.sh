@@ -64,8 +64,8 @@ while IFS=$'\t' read -r name from to; do
   fi
   gaps=$(jq -r '
     (.gaps // {}) as $g
-    | [ (if $g.no_source then "the image names no GitHub repository, so no release notes or issues were read" else empty end),
-        (if $g.no_releases then "no GitHub release maps to the tags in this window" else empty end),
+    | [ (if $g.no_source then "the image names no repository the scan can read, so no release notes or issues were read" else empty end),
+        (if $g.no_releases then "no release maps to the tags in this window" else empty end),
         (if ($g.empty // [] | length) > 0 then "no release notes at all for " + ($g.empty | join(", ")) else empty end),
         (if ($g.trimmed // [] | length) > 0
          then "the model read only the first part of " + ($g.trimmed | map("\(.tag) (\(.chars) characters)") | join(", "))

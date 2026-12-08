@@ -441,7 +441,8 @@ the rest is derived:
 - **The project to read** comes from the image's own
   `org.opencontainers.image.source` label, which ghcr images and most
   official images carry. A label that is not a GitHub repository (a base
-  image's, say) is named and not read.
+  image's, say) is named and not read; an image with no usable label needs
+  a `repo=` hint, which can also name a project on a Forgejo/Gitea forge.
 - **The files the model is shown** are the compose file and every tracked
   `.nix`, `.toml`, `.yaml`, `.json` or `.conf` beside it.
 - **The hosts** are the ones whose compose projects pass the file to
@@ -461,8 +462,13 @@ checks at start and updates one way, so the right tag is what
 `docker/docker-compose.yml` says at the server release being taken, never
 the registry's newest. `pattern=`, `repo=`, `min-age=` override the derived
 values (paperclip's CalVer tag widens `pattern=`, since its first number is
-the year); `notes-start=` is a regex that drops a preamble from the release
-notes (litellm's signing instructions); `context=` adds files, such as a
+the year); `repo=forgejo:<host>/<owner>/<repo>` reads releases and issues
+from a Forgejo/Gitea forge's API instead of GitHub's (Forgejo itself, on
+Codeberg); `notes-url=` names a file that holds a release's notes when the
+release body only links to them, with `{tag}` and `{version}` (the tag minus
+a leading `v`) filled per release; `notes-start=` is a regex that drops a
+preamble from the release notes (litellm's signing instructions);
+`context=` adds files, such as a
 host's own config for the service; `skip` excludes the line. `WORKAROUND` fence lines between a hint and its image are
 skipped, so a temporary hold (a `skip` waiting on an upstream image) is a
 fenced register entry like any other.
@@ -471,7 +477,7 @@ The newest matching tag wins unless it is younger than three days
 (`CONTAINER_MIN_AGE_DAYS`, or `min-age=` per image), in which case the next
 older one does. A release on fire is usually found out within days, and
 the bump that would have taken it is only a week away. Age comes from the
-earliest stable GitHub release on that line — `v3.8.0` for a `v3.8` tag —
+earliest stable release on that line — `v3.8.0` for a `v3.8` tag —
 and a candidate no release maps to is taken as is: an unknown age is not a
 young one. A follower moves only if the image it follows did.
 
@@ -487,7 +493,7 @@ and checks that a `linux/amd64` image is behind it: a tag that exists but
 lacks the platform pulls fine as far as the registry is concerned and
 fails on the host, so the bump is withheld with a ⚠ in the table.
 
-For a GitHub project the digest carries the release notes of every stable
+For a project it can read the digest carries the release notes of every stable
 release between the two tags, ordered by version so a backport to an
 older line does not land between two releases of the line being taken,
 the loudest and the most recently touched threads since the current
