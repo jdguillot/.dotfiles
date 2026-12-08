@@ -1,7 +1,7 @@
 services:
   forgejo:
     # bump: repo=forgejo:codeberg.org/forgejo/forgejo notes-url=https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/release-notes-published/{version}.md
-    image: codeberg.org/forgejo/forgejo:16.0.2
+    image: codeberg.org/forgejo/forgejo:16.0.7
     container_name: forgejo
     restart: "no"
 
