@@ -1,7 +1,7 @@
 services:
   pihole:
     # bump: pattern=^[0-9]+\.[0-9]+\.[0-9]+$
-    image: pihole/pihole:2026.07.2
+    image: pihole/pihole:2026.11.0
     container_name: pihole
     restart: "no"
 
