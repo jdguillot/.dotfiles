@@ -7,6 +7,9 @@
 
 let
   cfg = config.cyberfighter.features.docker;
+
+  # Kernel interface name limit; a longer name is silently invalid.
+  validBridgeName = b: lib.stringLength b <= 15 && builtins.match "[A-Za-z0-9-]+" b != null;
 in
 {
   options.cyberfighter.features.docker = {
@@ -43,17 +46,11 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        # Kernel interface name limit; a longer name is silently invalid.
-        assertion = lib.all (
-          b: lib.stringLength b <= 15 && builtins.match "[A-Za-z0-9-]+" b != null
-        ) cfg.containerBridges;
+        assertion = lib.all validBridgeName cfg.containerBridges;
         message = "cyberfighter.features.docker.containerBridges entries must be interface names of at most 15 characters.";
       }
       {
-        # Same limit for the bridge name derived from each network name.
-        assertion = lib.all (
-          n: lib.stringLength "br-${n}" <= 15 && builtins.match "[A-Za-z0-9-]+" "br-${n}" != null
-        ) cfg.networks;
+        assertion = lib.all (n: validBridgeName "br-${n}") cfg.networks;
         message = "cyberfighter.features.docker.networks entries must yield a bridge name `br-<name>` of at most 15 characters.";
       }
     ];

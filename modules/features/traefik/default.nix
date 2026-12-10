@@ -73,6 +73,12 @@ let
   backendUrlOf =
     r: if r.backend == "url" then r.url else "http://host.docker.internal:${toString r.port}";
 
+  # Host-backend routes reach the host over the shared network's bridge, so
+  # their ports need a firewall hole there: container-to-host traffic
+  # traverses INPUT, and docker's DNAT only covers the published 80/443.
+  hostBackendPorts = lib.unique (lib.filter (p: p != null) (map (r: r.port) hostRouteList));
+  hostRouteList = lib.attrValues (lib.filterAttrs (_: r: r.backend == "host") cfg.routes);
+
   # A docker route reaches traefik only once some module attaches its labels
   # to a compose service, and Nix cannot see that read -- so `claimedRoutes`
   # states it and the assertions below catch a route nobody wired up.
@@ -457,6 +463,12 @@ in
       "f ${dataDir}/acme.json 0600 root root -"
     ];
 
+    # Docker's DNAT publishes 80/443 past INPUT, but a host-backend route
+    # arrives on the shared network's bridge and traverses INPUT itself, so
+    # its port needs a hole there. Docker-backend routes need none: they are
+    # reached over the network, and access control is their middlewares.
+    networking.firewall.interfaces."br-${cfg.network}".allowedTCPPorts = hostBackendPorts;
+
     # Docker resolves these symlinks at container-create time, and
     # restartTriggers below recreate the container on a repoint. dynamic is
     # deliberately one directory symlink -- see dynamicTree above.
@@ -465,8 +477,6 @@ in
       "traefik/dynamic".source = dynamicTree;
     };
 
-    # No firewall rules: docker's DNAT publishes 80/443 past the INPUT chain;
-    # access control for a routed service is its middlewares.
     cyberfighter.features.compose.projects.traefik = {
       description = "Traefik reverse proxy (docker compose)";
       files = [ "/etc/traefik/compose.yaml" ];
