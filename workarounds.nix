@@ -211,4 +211,29 @@
     '';
   };
   # END WORKAROUND(ollama-qwen4-forward-pin)
+
+  # WORKAROUND(odysseus-internal-port)
+  odysseus-internal-port = {
+    title = "Odysseus loopback tools call port 7011; the container listens on 7000";
+    added = "2026-12-09";
+    hosts = [ "ryzn-server" ];
+    problem = ''
+      trigger_research and other loopback tools fail with "All connection
+      attempts failed".
+    '';
+    workaround = ''
+      The odysseus module sets ODYSSEUS_INTERNAL_BASE to port 7000.
+    '';
+    files = [ "modules/features/ai/odysseus/default.nix" ];
+    upstream.issue = "https://github.com/odysseus-dev/odysseus/issues/6720";
+    resolved = {
+      kind = "issue";
+      url = "https://github.com/odysseus-dev/odysseus/issues/6720";
+    };
+    retire = "manual";
+    removal = ''
+      Delete the fenced block once the pinned odysseus defaults to 7000.
+    '';
+  };
+  # END WORKAROUND(odysseus-internal-port)
 }

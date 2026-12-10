@@ -152,6 +152,13 @@ in
     { path = "${config.xdg.configHome}/git/identities/personal.gitconfig"; }
   ];
 
+  # Ollama is local here, so use it directly. The team route has no URL or
+  # key on this host and would only show "invalid url".
+  programs.opencode.settings = lib.mkIf (hostMeta.system.hostname == "ryzn-server") {
+    provider.ollama.options.baseURL = lib.mkForce "http://127.0.0.1:11434/v1";
+    disabled_providers = [ "ryzn-remote" ];
+  };
+
   # Saves from every library land in ~/ludusavi-backup ahead of btrbk's
   # midnight /home snapshot.
   services.ludusavi = lib.mkIf (hostMeta.system.hostname == "ryzn-server") {

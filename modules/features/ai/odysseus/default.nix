@@ -71,6 +71,10 @@ let
     # Sized against a cold load of the research model: ~40s for a 30B q4.
     ODYSSEUS_RESEARCH_PROBE_TIMEOUT = "180";
 
+    # WORKAROUND(odysseus-internal-port)
+    ODYSSEUS_INTERNAL_BASE = "http://127.0.0.1:7000";
+    # END WORKAROUND(odysseus-internal-port)
+
     PUID = puid;
     PGID = pgid;
   }
