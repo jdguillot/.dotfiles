@@ -261,6 +261,16 @@
             backend = "host";
           };
 
+          # Hermes webapp, a native unit binding 0.0.0.0:9120 (see
+          # hermes-config.yaml). chain-no-auth: the webapp serves its own
+          # sign-in gate (dashboard.basic_auth), so traefik adds none.
+          hermes = {
+            host = "hermes.cyberfighter.space";
+            port = 9120;
+            auth = "none";
+            backend = "host";
+          };
+
           # split-horizon LAN and tunnel team URLs; each name gets its own
           # DNS-01 cert. chain-no-auth: Odysseus has its own login. Labels
           # render into ai.odysseus.labels above.
@@ -376,6 +386,12 @@
     min-free = "20G";
     max-free = "60G";
   };
+
+  # The Hermes webapp is a Home Manager service, so its port cannot be opened
+  # from the hermes module; traefik reaches it on the `web` bridge, and
+  # container-to-host traffic traverses INPUT, so the hole belongs here. The
+  # bridge name is pinned by cyberfighter.features.docker (br-web).
+  networking.firewall.interfaces.br-web.allowedTCPPorts = [ 9120 ];
 
   # Hermes runs as this user through Home Manager (home/cyberfighter). The
   # dotenv stays a host-key secret handed to the user; the user gateway

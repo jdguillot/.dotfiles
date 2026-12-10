@@ -265,7 +265,7 @@ Example:
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `docker` | `enable`, `networks` | Docker engine plus optional named bridge networks; a weekly `docker system prune --all` removes images, stopped containers, networks and build cache unused for 7 days (never volumes) | <https://mynixos.com/search?q=virtualisation.docker.enable> |
+| `docker` | `enable`, `networks`, `containerBridges` | Docker engine plus optional named bridge networks; each network is created with a fixed bridge interface `br-<name>` (max 15 chars, asserted) so firewall rules can name a stable interface for container-to-host traffic; an already-existing network keeps its old bridge and must be recreated by hand to pick one up. A weekly `docker system prune --all` removes images, stopped containers, networks and build cache unused for 7 days (never volumes) | <https://mynixos.com/search?q=virtualisation.docker.enable> |
 | `compose` | `projects.<name>` (`files`, `networks`, `envFile`, `prepare`, `runtimeDirectory`, `timeout`, `extraUpFlags`, `restartTriggers`, `snapshot.{dir,days}`) | shared scaffolding for compose projects as boot-time systemd oneshots — owns the unit ordering/lifecycle invariants and a `<name>-compose` day-2 wrapper; traefik, litellm, immich, odysseus, and paperclip declare their projects through it. With `snapshot.dir` set, a read-only btrfs snapshot of that directory is taken before every start (after `down`, so the data is quiescent) and kept `snapshot.days` days beside it in `<dir>.snapshots`: the manual rollback for an image bump whose migration went wrong (see [Immich](#immich-immich), "Rollback"); the directory has to be a subvolume (`v` tmpfiles rule), and elsewhere the step only logs. systemd owns project lifecycle end to end: containers carry `restart: "no"` so docker never restores a project at boot behind the unit's back (which would race `ExecStartPre` and start containers before secrets are staged), and `PartOf=docker.service` brings projects back with the daemon since `Requires=` propagates stop but not restart. With the NVIDIA container toolkit enabled, every project also orders after `nvidia-container-toolkit-cdi-generator.service`: a driver change restarts the generator but not docker, and a GPU project restarted in the same switch would otherwise fail with `unresolvable CDI devices` while the spec is rewritten. Units retry on failure (`on-failure`, 30s, bounded by a 5-in-600s start limit): a project that builds or pulls needs a registry, and no ordering edge expresses “the internet is up”. Trade-off of `restart: "no"`: nothing restarts a container that crashes while the unit sits `active` — docker's policy used to cover that, and now does not | <https://docs.docker.com/compose/> |
 | `traefik` | `enable`, `dnsDomain`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); the ACME account email is `personal-info/acme-email` in `secrets/secrets_common.yaml`, filled into `traefik.toml` as a sops template at activation, so it is in neither the repo nor the store; `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
 | `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
@@ -737,6 +737,34 @@ Auxiliary tasks can run on a second, much smaller local model via
 auxiliary providers as experimental, and sanctions exactly this split: text-only
 tasks (compression, titles) on the local endpoint, vision left on `"auto"`
 because it needs a multimodal model.
+
+#### Publishing the Hermes webapp
+
+The gateway's browser dashboard is published through a `backend = "host"`
+traefik route (`hermes.cyberfighter.space` -> `host.docker.internal:9120`)
+with no traefik middleware: the webapp serves its own sign-in gate, so the
+route stays `auth = "none"`. Three pieces have to line up for the route to
+work, and each fails quietly on its own:
+
+- The host's `hermes-config.yaml` sets `webapp.enabled`, `host: "0.0.0.0"`
+  and `port: 9120`. Left unset, the webapp binds an ephemeral **loopback**
+  port instead, which no container can reach.
+- The sign-in credentials live in the sops `hermes-env` dotenv as
+  `HERMES_DASHBOARD_BASIC_AUTH_USERNAME` / `_PASSWORD`, plus
+  `HERMES_DASHBOARD_BASIC_AUTH_SECRET` so the session key survives a restart
+  (without it every restart logs everyone out). They are never in
+  `hermes-config.yaml`, which is world-readable store.
+- The firewall: hermes is a Home Manager service, so it cannot open its own
+  port. Traefik reaches the host over the `web` bridge, and
+  container-to-host traffic traverses INPUT, so the host declares
+  `networking.firewall.interfaces.br-web.allowedTCPPorts`. The bridge name
+  is stable because `cyberfighter.features.docker.networks` pins it
+  (`br-web`); a network created before that change keeps Docker's random
+  `br-<hash>` name and must be recreated by hand.
+
+The webapp engages its auth gate for any non-loopback bind, and validates
+the `Host` header against `webapp.public_url`, so both must name the real
+public hostname.
 
 #### SearXNG (`searxng`)
 

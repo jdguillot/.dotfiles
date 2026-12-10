@@ -67,3 +67,14 @@ auxiliary:
 mcp_servers:
   nixos:
     command: "mcp-nixos"
+
+# Browser dashboard, published by traefik at hermes.cyberfighter.space.
+# 0.0.0.0 so the traefik container can reach it on the bridge; the firewall
+# hole on the web bridge keeps it off the LAN. public_url declares the public
+# host for the sign-in gate and Host validation. Credentials come from the
+# HERMES_DASHBOARD_BASIC_AUTH_* env vars (sops hermes-env), never here.
+webapp:
+  enabled: true
+  host: "0.0.0.0"
+  port: 9120
+  public_url: "https://hermes.cyberfighter.space"

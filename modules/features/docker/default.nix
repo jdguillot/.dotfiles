@@ -15,7 +15,14 @@ in
     networks = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
-      description = "Docker networks to create on boot";
+      description = ''
+        Docker networks to create on boot. Each gets a bridge interface named
+        `br-<name>`, so firewall rules can reference a stable interface:
+        container-to-host traffic arrives on the network's bridge, not on a
+        name Docker invents. The name is only pinned at creation -- a network
+        that already exists keeps whatever bridge it was created with, and
+        must be recreated by hand to pick one up.
+      '';
     };
 
     containerBridges = lib.mkOption {
@@ -41,6 +48,13 @@ in
           b: lib.stringLength b <= 15 && builtins.match "[A-Za-z0-9-]+" b != null
         ) cfg.containerBridges;
         message = "cyberfighter.features.docker.containerBridges entries must be interface names of at most 15 characters.";
+      }
+      {
+        # Same limit for the bridge name derived from each network name.
+        assertion = lib.all (
+          n: lib.stringLength "br-${n}" <= 15 && builtins.match "[A-Za-z0-9-]+" "br-${n}" != null
+        ) cfg.networks;
+        message = "cyberfighter.features.docker.networks entries must yield a bridge name `br-<name>` of at most 15 characters.";
       }
     ];
 
@@ -81,7 +95,7 @@ in
             serviceConfig = {
               Type = "oneshot";
               RemainAfterExit = true;
-              ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.docker}/bin/docker network inspect ${network} >/dev/null 2>&1 || ${pkgs.docker}/bin/docker network create ${network}'";
+              ExecStart = "${pkgs.bash}/bin/bash -c '${pkgs.docker}/bin/docker network inspect ${network} >/dev/null 2>&1 || ${pkgs.docker}/bin/docker network create --opt com.docker.network.bridge.name=br-${network} ${network}'";
             };
           };
         }) cfg.networks
