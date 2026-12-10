@@ -44,21 +44,9 @@
       "models": [
         {
           "id": "team-coder",
-          "name": "Qwen3.8 27B (team)",
+          "name": "Qwen4 35B-A3B abliterated (team)",
           "context_window": 262144,
           "default_max_tokens": 32768,
-          "can_reason": true,
-          "supports_attachments": true,
-          "cost_per_1m_in": 0,
-          "cost_per_1m_out": 0,
-          "cost_per_1m_in_cached": 0,
-          "cost_per_1m_out_cached": 0
-        },
-        {
-          "id": "team-small",
-          "name": "Qwen3.5 4B (team)",
-          "context_window": 16384,
-          "default_max_tokens": 8192,
           "can_reason": true,
           "supports_attachments": true,
           "cost_per_1m_in": 0,

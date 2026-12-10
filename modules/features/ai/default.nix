@@ -4,9 +4,6 @@
 # the weights on one GPU.
 {
   imports = [
-    ./comfyui/default.nix
-    ./comfyui/openai-api.nix
-    ./comfyui/server.nix
     ./litellm/default.nix
     ./odysseus/default.nix
     ./ollama/default.nix

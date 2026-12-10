@@ -169,21 +169,13 @@
         models = [
           "qwen3.6:27b"
           "qwen3.6:35b"
-          # Shared primary (hermes + litellm's team-coder): dense VLM, 256K
-          # native. :27b-mtp-q4_K_M is the speculative-decoding variant,
-          # worth benchmarking.
+          # CI scans and direct-Ollama tools.
           "qwen3.8:27b-q4_K_M"
-          # Base of the team-small derived model below.
+          # crush/tmuxai small model.
           "qwen3.5:4b-q4_K_M"
         ];
 
-        # Aux for hermes and litellm's team-small; context-capped so it
-        # coexists with the 27B primary (see the Modelfile).
-        derivedModels."team-small" = ./modelfiles/team-small.Modelfile;
-
-        # 32K bounced opencode (exceed_context_size_error). qwen3.5+ KV
-        # caches are tiny (~2.1GiB/64K on the 27B), so 256K fits in ~24.4GiB
-        # -- but that budgets ONE large model at a time.
+        # 32K bounced opencode (exceed_context_size_error).
         contextLength = 262144;
 
         # Containers cannot reach 127.0.0.1 on the host. Binds 0.0.0.0 but
@@ -206,60 +198,6 @@
       ai.paperclip = {
         enable = true;
         publicHost = "\${PAPERCLIP_PUBLIC_HOST}";
-      };
-
-      # Loopback publish for the openai-api shim; browser access goes through
-      # traefik with basic auth. State under /var/lib/comfyui.
-      ai.comfyui.server = {
-        enable = true;
-        publicHost = "comfyui.cyberfighter.space";
-      };
-
-      # Checkpoints, reproducible; hashes cross-checked against HF LFS oids.
-      ai.comfyui = {
-        enable = true;
-        user = "cyberfighter";
-        group = "users";
-
-        # Needed by the gated text encoder below. Add `hf-token` to
-        # secrets/secrets.yaml and declare sops.secrets."hf-token" first.
-        # hfTokenFile = config.sops.secrets."hf-token".path;
-
-        models = [
-          {
-            path = "checkpoints/flux1-schnell-fp8.safetensors";
-            url = "https://huggingface.co/Comfy-Org/flux1-schnell/resolve/main/flux1-schnell-fp8.safetensors";
-            sha256 = "ead426278b49030e9da5df862994f25ce94ab2ee4df38b556ddddb3db093bf72";
-          }
-          {
-            path = "diffusion_models/flux-2-klein-9b-Q6_K.gguf";
-            url = "https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/resolve/main/flux-2-klein-9b-Q6_K.gguf";
-            sha256 = "1cd667293607431e79c9e7e01ecf5c602bd00539c2c0f49d4817a62998b5fe98";
-          }
-          {
-            path = "diffusion_models/flux1-schnell-Q4_K_S.gguf";
-            url = "https://huggingface.co/city96/FLUX.1-schnell-gguf/resolve/main/flux1-schnell-Q4_K_S.gguf";
-            sha256 = "4fd16477b3a5296d0cf722c4b92a9fd7f30d09ac7495826e4465d8de9c9fd973";
-          }
-          {
-            # Gated repo -- needs hfTokenFile above.
-            path = "text_encoders/flux2-klein-9b-uncensored-q4_k_m.gguf";
-            url = "https://huggingface.co/ponpoke/flux2-klein-9b-uncensored-text-encoder/resolve/main/flux2-klein-9b-uncensored-q4_k_m.gguf";
-            sha256 = "df33c8bef6f75c00dd282cd9850e2bf40afb363c6bbe464e977b225882550a14";
-          }
-          {
-            path = "vae/flux2-vae.safetensors";
-            url = "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors";
-            sha256 = "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5";
-          }
-        ];
-      };
-
-      # Image generation for Odysseus through the ComfyUI already here;
-      # reachable from the registered container bridges only.
-      ai.comfyui.openaiApi = {
-        enable = true;
-        exposeToContainers = true;
       };
 
       # A service in its own right: LAN at :8080, published by traefik at
@@ -431,11 +369,6 @@
       advertised = true;
     };
   };
-
-  # 2GiB left unallocated for Immich's ML container (~1.5GiB with its
-  # CUDA context). Ollama fixes a model's GPU/CPU split at load time,
-  # so without this the 27B gets offloaded whenever ML is resident.
-  services.ollama.environmentVariables.OLLAMA_GPU_OVERHEAD = "2147483648";
 
   # CI builds every host into this store; collect mid-build rather than
   # run the disk out. Only dead store paths are reclaimable.
@@ -637,7 +570,7 @@
     "d /mnt/puddlejumper 0755 cyberfighter users -"
     "d /mnt/bulk/data 0755 cyberfighter users -"
 
-    # /var/lib/models and the ComfyUI mounts are owned by their modules.
+    # /var/lib/models is owned by its module.
 
     # Snapshot source and target. btrbk reaches the contents through sudo, so
     # the group bit is only for listing. Not world-readable: these hold /home.
@@ -658,8 +591,8 @@
     };
   };
 
-  # Snapshots: /home is the only thing a rebuild cannot recreate (ComfyUI
-  # workflows included); everything else comes from git or upstream.
+  # Snapshots: /home is the only thing a rebuild cannot recreate; everything
+  # else comes from git or upstream.
   services.btrbk = {
     # Keeps the nightly send off the disk holding the Steam library.
     ioSchedulingClass = "idle";

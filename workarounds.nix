@@ -179,4 +179,36 @@
   };
   # END WORKAROUND(nouveau-gp108-oops)
 
+  # WORKAROUND(ollama-qwen4-forward-pin)
+  ollama-qwen4-forward-pin = {
+    title = "ollama-cuda taken from a newer nixpkgs (0.40.21); the locked nixpkgs ships 0.40.18";
+    added = "2026-12-09";
+    hosts = [ "ryzn-server" ];
+    problem = ''
+      team-coder's Qwen4 model needs Ollama 0.40.21; the lock has 0.40.18.
+    '';
+    workaround = ''
+      Forward pin of `ollama-cuda` to nixpkgs-unstable 9215894a (0.40.21,
+      in cache.nixos-cuda.org).
+    '';
+    files = [ ];
+    pin = {
+      attr = "ollama-cuda";
+      rev = "9215894a320ddc5c43b6bae70a5aee66b7fe061a";
+      narHash = "sha256-rBwpUr767wnbGsb/7X+EfDzkbY//HPduw1gSK2M5jGI=";
+      version = "0.40.21";
+    };
+    upstream = { };
+    resolved = {
+      kind = "package";
+      attr = "ollama-cuda";
+      minVersion = "0.40.21";
+      input = "nixpkgs";
+    };
+    retire = "auto";
+    removal = ''
+      Delete this entry.
+    '';
+  };
+  # END WORKAROUND(ollama-qwen4-forward-pin)
 }

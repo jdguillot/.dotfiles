@@ -966,7 +966,7 @@ conflating them makes almost every week look like it needs manual work:
   version* moved. Only then does `switch` actively break: the new userspace
   library and the still-loaded module disagree on version, NVML refuses to
   initialise, and `nvidia-container-toolkit-cdi-generator` fails activation
-  and takes docker, traefik, litellm, comfyui and odysseus with it —
+  and takes docker, traefik, litellm and odysseus with it —
   deploy-rs then rolls the whole thing back.
 
 The driver version is compared with the kernel suffix stripped. A

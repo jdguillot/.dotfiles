@@ -22,17 +22,10 @@
       },
       "models": {
         "team-coder": {
-          "name": "Qwen3.8 27B (team)",
+          "name": "Qwen4 35B-A3B abliterated (team)",
           "limit": {
             "context": 262144,
             "output": 32768
-          }
-        },
-        "team-small": {
-          "name": "Qwen3.5 4B (team)",
-          "limit": {
-            "context": 16384,
-            "output": 8192
           }
         }
       }

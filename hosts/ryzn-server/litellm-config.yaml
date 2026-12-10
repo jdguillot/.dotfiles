@@ -2,8 +2,7 @@
 # Reference: https://docs.litellm.ai/docs/proxy/configs
 #
 # model_list is the whole team catalog (keys are minted against these
-# names). Keep it ONE big model + one small, names model-agnostic (team-*)
-# so a swap never touches teammate configs.
+# names). team-coder is model-agnostic so a swap never touches clients.
 
 model_list:
   # openai/ (Ollama's /v1 endpoint), NOT upstream-recommended ollama_chat/:
@@ -13,7 +12,7 @@ model_list:
   # The passthrough route streams Ollama's correct "tool_calls" reason.
   - model_name: team-coder
     litellm_params:
-      model: openai/qwen3.8:27b-q4_K_M
+      model: openai/qwen4-abliterated:35b-a3b-ud-q4_k_xl
       api_base: http://host.docker.internal:11434/v1
       # The openai/ route's SDK client refuses to start without a key;
       # Ollama ignores it, any non-empty value passes.
@@ -28,16 +27,6 @@ model_list:
       # Cloudflare kills proxied requests silent >125s; big-context prompt
       # eval exceeds that before Ollama's first token. `: ping` SSE comments
       # (sent even before the first upstream chunk) keep the edge open.
-      keepalive_seconds: 30
-
-  # Aux for opencode's automatic title/background calls. `team-small` is
-  # the num_ctx-capped derived model (ai.ollama.derivedModels) -- the
-  # uncapped 4B at the 256K server window evicts the primary.
-  - model_name: team-small
-    litellm_params:
-      model: openai/team-small
-      api_base: http://host.docker.internal:11434/v1
-      api_key: ollama
       keepalive_seconds: 30
 
   # Cloud verifier for paperclip's Claude Code reviewer, the one route that
@@ -56,6 +45,6 @@ general_settings:
   store_model_in_db: false
 
   # Off: a background check is a real completion per routed model every
-  # interval, which resets Ollama's keep-alive and pins both models on the
+  # interval, which resets Ollama's keep-alive and pins the model on the
   # GPU forever. Nothing polls /health; a probe should use /health/readiness.
   background_health_checks: false

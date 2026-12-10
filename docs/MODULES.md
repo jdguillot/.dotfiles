@@ -28,7 +28,6 @@ modules/
 └── features/
     ├── 1password/
     ├── ai/
-    │   ├── comfyui/
     │   ├── odysseus/
     │   └── ollama/
     ├── bluetooth/
@@ -267,7 +266,7 @@ Example:
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
 | `docker` | `enable`, `networks` | Docker engine plus optional named bridge networks; a weekly `docker system prune --all` removes images, stopped containers, networks and build cache unused for 7 days (never volumes) | <https://mynixos.com/search?q=virtualisation.docker.enable> |
-| `compose` | `projects.<name>` (`files`, `networks`, `envFile`, `prepare`, `runtimeDirectory`, `timeout`, `extraUpFlags`, `restartTriggers`, `snapshot.{dir,days}`) | shared scaffolding for compose projects as boot-time systemd oneshots — owns the unit ordering/lifecycle invariants and a `<name>-compose` day-2 wrapper; traefik, litellm, comfyui, immich, odysseus, and paperclip declare their projects through it. With `snapshot.dir` set, a read-only btrfs snapshot of that directory is taken before every start (after `down`, so the data is quiescent) and kept `snapshot.days` days beside it in `<dir>.snapshots`: the manual rollback for an image bump whose migration went wrong (see [Immich](#immich-immich), "Rollback"); the directory has to be a subvolume (`v` tmpfiles rule), and elsewhere the step only logs. systemd owns project lifecycle end to end: containers carry `restart: "no"` so docker never restores a project at boot behind the unit's back (which would race `ExecStartPre` and start containers before secrets are staged), and `PartOf=docker.service` brings projects back with the daemon since `Requires=` propagates stop but not restart. With the NVIDIA container toolkit enabled, every project also orders after `nvidia-container-toolkit-cdi-generator.service`: a driver change restarts the generator but not docker, and a GPU project restarted in the same switch would otherwise fail with `unresolvable CDI devices` while the spec is rewritten. Units retry on failure (`on-failure`, 30s, bounded by a 5-in-600s start limit): a project that builds or pulls needs a registry, and no ordering edge expresses “the internet is up”. Trade-off of `restart: "no"`: nothing restarts a container that crashes while the unit sits `active` — docker's policy used to cover that, and now does not | <https://docs.docker.com/compose/> |
+| `compose` | `projects.<name>` (`files`, `networks`, `envFile`, `prepare`, `runtimeDirectory`, `timeout`, `extraUpFlags`, `restartTriggers`, `snapshot.{dir,days}`) | shared scaffolding for compose projects as boot-time systemd oneshots — owns the unit ordering/lifecycle invariants and a `<name>-compose` day-2 wrapper; traefik, litellm, immich, odysseus, and paperclip declare their projects through it. With `snapshot.dir` set, a read-only btrfs snapshot of that directory is taken before every start (after `down`, so the data is quiescent) and kept `snapshot.days` days beside it in `<dir>.snapshots`: the manual rollback for an image bump whose migration went wrong (see [Immich](#immich-immich), "Rollback"); the directory has to be a subvolume (`v` tmpfiles rule), and elsewhere the step only logs. systemd owns project lifecycle end to end: containers carry `restart: "no"` so docker never restores a project at boot behind the unit's back (which would race `ExecStartPre` and start containers before secrets are staged), and `PartOf=docker.service` brings projects back with the daemon since `Requires=` propagates stop but not restart. With the NVIDIA container toolkit enabled, every project also orders after `nvidia-container-toolkit-cdi-generator.service`: a driver change restarts the generator but not docker, and a GPU project restarted in the same switch would otherwise fail with `unresolvable CDI devices` while the spec is rewritten. Units retry on failure (`on-failure`, 30s, bounded by a 5-in-600s start limit): a project that builds or pulls needs a registry, and no ordering edge expresses “the internet is up”. Trade-off of `restart: "no"`: nothing restarts a container that crashes while the unit sits `active` — docker's policy used to cover that, and now does not | <https://docs.docker.com/compose/> |
 | `traefik` | `enable`, `dnsDomain`, `network`, `routes.<name>` (`host`, `port`, `url`, `auth`, `rateLimit`, `backend`, `extraHosts`, `network`), `claimedRoutes`, `dynamicFiles`, `secrets.*` | TLS-terminating reverse proxy as a compose project; declares its own sops secrets (name-style, `*File` escape hatches); the ACME account email is `personal-info/acme-email` in `secrets/secrets_common.yaml`, filled into `traefik.toml` as a sops template at activation, so it is in neither the repo nor the store; `routes` declares a routed service once and the module renders it as docker labels (`routeLabels`/`routeLabelFiles`) or a file-provider fragment (`backend = "host"` for a host port, `"url"` for a service on another machine), owning the entrypoint/cert-resolver/middleware-chain spelling; `dynamicFiles` stays as the escape hatch for routing `routes` cannot express; `backend` defaults to `"docker"`, whose labels reach traefik only if a module attaches them, so whichever module reads `routeLabels`/`routeLabelFiles` must also name the route in `claimedRoutes` — an unclaimed docker route is a build-time assertion rather than a route that silently never appears | <https://doc.traefik.io/traefik/> |
 | `attic` | `enable`, `port`, `apiEndpoint`, `storage`, `localPath`, `s3.endpoint`, `s3.bucket`, `s3.region`, `retentionPeriod`, `secrets.environment`, `environmentFile` | self-hosted Nix binary cache server (`services.atticd`, monolithic); chunks go to a local path — typically an NFS mount from TrueNAS, with atticd pinned to uid 568 (`apps`) for stable NFS ownership — or an S3 bucket; one sops env file carries the RS256 JWT secret (plus `AWS_*` keys for s3); pair with a traefik `routes` entry (`backend = "host"`, `auth = "none"`) for TLS | <https://docs.attic.rs/> |
 | `immich` | `enable`, `version`, `publicHost`, `dataDir`, `libraries.<label>`, `transcoding`, `transcodingDevice`, `jobConcurrency.<queue>`, `machineLearning.{urls,ocr,local.device}`, `memory.server`, `tailnetService.enable`, `secrets.envSecret`, `mlServer.{enable,allowedClients}` | self-hosted photo/video library as a compose project (server + VectorChord Postgres + Valkey, optional local ML container) behind a traefik `routes` entry; `/data` is a NAS export, each user's originals are a separate mount bound at `/data/library/<label>` so the NAS can `mapall` writes to that user's uid, and Postgres/thumbnails stay on local disk; system settings come from a native `immich-config.yaml` (admin settings pages turn read-only); `mlServer` is the standalone GPU role for a server elsewhere, with a `DOCKER-USER` client allowlist since the ML API has no auth; see [Immich](#immich-immich) below | <https://docs.immich.app/> |
@@ -591,13 +590,10 @@ N copies of the weights resident on one GPU.
 
 | Module | Main options | Notes | Upstream refs |
 | --- | --- | --- | --- |
-| `ai.ollama` | `enable`, `models`, `derivedModels`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
+| `ai.ollama` | `enable`, `models`, `contextLength`, `port`, `exposeToContainers` | local OpenAI-compatible inference server at `/v1` | <https://mynixos.com/search?q=services.ollama> |
 | `ai.paperclip` | `enable`, `publicHost`, `disableSignUp`, `secrets.envSecret`, `secrets.sopsFile` | agent org chart, tickets, budgets and review stages; compose project behind traefik; Claude via a subscription sign-in or a per-agent LiteLLM key | <https://docs.paperclip.ing> |
 | `ai.odysseus` | `enable`, `allowedOrigins`, `bundledSearxng`, `extraEnv`, `secrets.envSecret`, `secrets.sopsFile` | self-hosted AI workspace; a systemd oneshot drives `docker compose` off a pinned source tree | <https://github.com/odysseus-dev/odysseus> |
 | `searxng` | `enable`, `port`, `baseUrl`, `openFirewall`, `exposeToContainers`, `secretKeyFile` | host-native metasearch (lives outside `ai.*` -- the AI stack is just one client), usable on its own and as the search backend for `ai.odysseus` | <https://mynixos.com/search?q=services.searx> |
-| `ai.comfyui` | `enable`, `user`, `group`, `hfTokenFile`, `models` | declarative checkpoint downloads only; the runtime itself is `ai.comfyui.server` | <https://github.com/comfyanonymous/ComfyUI> |
-| `ai.comfyui.server` | `enable`, `publicHost` | ComfyUI itself: the shared native compose.yaml rendered per host, run by a systemd oneshot (`comfyui-compose` for day-2 ops) | <https://github.com/comfyanonymous/ComfyUI> |
-| `ai.comfyui.openaiApi` | `enable`, `exposeToContainers` | translates `/v1/images/generations` to a ComfyUI workflow run, so image clients can use ComfyUI as a model | <https://docs.comfy.org/development/comfyui-server/comms_routes> |
 
 #### Local inference (`ai.ollama`)
 
@@ -644,8 +640,7 @@ is right for a headless box and wrong for one that also games.
 
 These, flash attention and the KV cache type are fixed in the module; context
 length is the per-host knob (`contextLength`). Anything else goes through
-`services.ollama.environmentVariables`, as ryzn-server does for
-`OLLAMA_GPU_OVERHEAD`.
+`services.ollama.environmentVariables`.
 
 #### Hugging Face models
 
@@ -743,92 +738,6 @@ auxiliary providers as experimental, and sanctions exactly this split: text-only
 tasks (compression, titles) on the local endpoint, vision left on `"auto"`
 because it needs a multimodal model.
 
-#### ComfyUI as an image model (`ai.comfyui.openaiApi`)
-
-Odysseus, and anything else built for `gpt-image`/`dall-e`, expects an image
-*model* behind `POST /v1/images/generations`. ComfyUI expects `POST /prompt`
-with a workflow graph. Nothing upstream bridges the two -- every "ComfyUI +
-OpenAI" project goes the other way, adding nodes that *call* OpenAI -- so this
-module ships a small stdlib-only shim (`comfyui-openai-shim.py`) as a systemd
-unit.
-
-Native, not another container: it holds no state, reaches ComfyUI on loopback,
-and exists precisely so a second diffusion runtime never lands on the same GPU.
-
-**Be clear about the tradeoff.** A ComfyUI graph gets flattened to
-prompt-in/image-out. Anything a workflow does beyond that -- ControlNet, LoRA
-stacks, upscale chains, custom nodes -- is invisible to the caller. The
-`workflows` set in the module is how you get that expressiveness back: one
-file per exposed model, and the attribute name is the model id clients select.
-
-Workflow files are ComfyUI's **API format** -- "Save (API Format)" in the web
-UI, not the editor format the canvas saves by default. Build the graph in
-ComfyUI, verify it renders, then export. Placeholders are substituted
-structurally after the JSON is parsed, so an input whose value is exactly one of
-these is replaced, with no escaping to get wrong:
-
-```text
-"%PROMPT%"  "%NEGATIVE%"  "%SEED%"  "%WIDTH%"  "%HEIGHT%"  "%BATCH%"
-```
-
-The graph must end in `SaveImage` -- that is what puts the result in ComfyUI's
-history for the shim to read back, and it also drops the image in your normal
-output directory.
-
-The default workflow drives `flux1-schnell-fp8.safetensors`, which carries its
-own CLIP and VAE, so `CheckpointLoaderSimple` is the whole loader story. A GGUF
-stack needs its own file: `UnetLoaderGGUF` plus separate `DualCLIPLoader` and
-`VAELoader` nodes. Note `EmptySD3LatentImage`, not `EmptyLatentImage` -- Flux
-latents are 16-channel and the SD-era node emits 4.
-
-Wiring into Odysseus: add it as a model endpoint with **model type = image**,
-base URL `http://host.docker.internal:7860/v1`, then set it as `image_model` in
-settings. `exposeToContainers` opens the port on the registered container
-bridges only -- same reasoning as `ai.ollama`, and for the same reason it is
-not `allowedTCPPorts`.
-
-```bash
-curl -s localhost:7860/v1/models          # exposed workflow names
-systemctl status comfyui-openai-shim
-```
-
-##### VRAM: freeing after every run is load-bearing
-
-ComfyUI keeps a checkpoint resident in VRAM indefinitely after a run. On a card
-it shares with Ollama that is not a cache, it is a leak. Measured here: a single
-Flux generation left **17.5GB pinned with an empty queue**, after which Ollama
-could not load a 19GB model at all --
-
-```text
-ollama[1286]: Load failed ... timed out waiting for llama-server to start
-```
-
--- and every Odysseus chat turn failed, with nothing in Odysseus's own logs to
-explain why.
-
-The shim (`--free-after-run`) calls ComfyUI's `POST /free` after every run,
-including a run that failed *after* loading the checkpoint, which holds just as
-much. Measured across one generation:
-
-```text
-before  1,445 MiB
-peak   16,549 MiB
-after   1,445 MiB      # without the free this stays at ~17.5GB
-```
-
-The cost is a cold checkpoint read on the next image -- about 25s of a 29s
-512x512 schnell run. Same trade as Ollama's keep-alive, for the same reason:
-on a box that also games and serves LLMs, no single runtime gets to pin the GPU.
-Turn it off only where ComfyUI owns the card.
-
-The reverse direction is not automatic. `keepAlive` holds Ollama's ~19GB for 30
-minutes after an agent session, and a Flux checkpoint will not fit alongside it
--- wait for the unload, or lower `keepAlive`, before generating.
-
-Generations are serialised behind one lock. ComfyUI executes one graph at a time
-regardless, and it is what stops a `/free` for one request from unloading the
-model underneath another.
-
 #### SearXNG (`searxng`)
 
 A metasearch engine, run natively via `services.searx` rather than in a
@@ -889,9 +798,8 @@ notes, calendar -- bundling ChromaDB, SearXNG and ntfy alongside itself.
 Upstream publishes **no image and no release tags**, so `build: .` off a source
 tree is the supported install. The module pins that tree as the tack pin
 `odysseus` (upstream's `dev` branch, where fixes land first) and a systemd
-oneshot runs `docker compose up -d --build`. Same call as ComfyUI: a bad
-upstream commit can never block a `nixos-rebuild`, and the image tag -- here,
-the pinned rev -- is the only version pin. `tack update odysseus` bumps it.
+oneshot runs `docker compose up -d --build`, so a bad upstream commit can
+never block a `nixos-rebuild`, and the pinned rev is the only version pin. `tack update odysseus` bumps it.
 
 Two details the compose invocation depends on:
 
@@ -1018,8 +926,8 @@ names a `litellm` provider at `http://litellm:4000/v1`, keyed by
 `PAPERCLIP_LITELLM_KEY` from `paperclip-env`. The opencode_local adapter
 falls back to the server env when an agent sets none, so every OpenCode agent
 -- including workers the CEO hires, which cannot be given arbitrary env --
-selects `litellm/team-coder` or `litellm/team-small` with no per-agent setup.
-`PAPERCLIP_OPENCODE_SMALL_MODEL` pins OpenCode's helper model to a served one.
+selects `litellm/team-coder` with no per-agent setup.
+`PAPERCLIP_OPENCODE_SMALL_MODEL` pins OpenCode's helper model to `team-coder`.
 The key is visible to every process in the container; it names local models
 only.
 
@@ -1046,7 +954,7 @@ caps spend independently of Paperclip's own budgets, and
 # on ryzn-server: a key that can name only the cloud route, $15 per 30 days
 sudo litellm-keys generate paperclip-claude --models claude-verify --budget 15 --budget-duration 30d
 # the key for local OpenCode agents: PAPERCLIP_LITELLM_KEY in paperclip-env
-sudo litellm-keys generate paperclip-local --models team-coder,team-small
+sudo litellm-keys generate paperclip-local --models team-coder
 ```
 
 ##### Intended org chart

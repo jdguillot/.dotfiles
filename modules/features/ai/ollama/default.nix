@@ -48,19 +48,6 @@ in
       '';
     };
 
-    derivedModels = lib.mkOption {
-      type = lib.types.attrsOf lib.types.path;
-      default = { };
-      example = lib.literalExpression ''{ "team-small" = ./modelfiles/team-small.Modelfile; }'';
-      description = ''
-        Models created with `ollama create <name> -f <Modelfile>` (native
-        format: https://docs.ollama.com/modelfile) once the server and the
-        `models` pulls are up. The point is per-model overrides of
-        server-wide settings, above all `PARAMETER num_ctx`. FROM a pulled
-        model reuses its blobs.
-      '';
-    };
-
     port = lib.mkOption {
       type = lib.types.port;
       default = 11434;
@@ -181,51 +168,6 @@ in
           "h ${modelsDir} - - - - +C"
         ];
       }
-
-      (lib.mkIf (cfg.derivedModels != { }) {
-        systemd.services.ollama-derived-models = {
-          description = "Create derived Ollama models from Modelfiles";
-          # After the loader so FROM can reference pulled models; a pull
-          # failure must not block this unit.
-          after = [
-            "ollama.service"
-            "ollama-model-loader.service"
-          ];
-          requires = [ "ollama.service" ];
-          wantedBy = [ "multi-user.target" ];
-
-          # A Modelfile edit re-runs the creates (replace in place).
-          restartTriggers = lib.attrValues cfg.derivedModels;
-
-          environment.OLLAMA_HOST = "127.0.0.1:${toString cfg.port}";
-          path = [
-            package
-            pkgs.coreutils
-          ];
-
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            User = "ollama";
-            Group = "ollama";
-          };
-
-          # Failures log but never fail the unit: a bad Modelfile must not
-          # roll back a deploy (same trade as the loader's SuccessExitStatus).
-          script = ''
-            for _ in $(seq 60); do
-              ollama list >/dev/null 2>&1 && break
-              sleep 1
-            done
-            ${lib.concatStrings (
-              lib.mapAttrsToList (name: modelfile: ''
-                ollama create ${lib.escapeShellArg name} -f ${modelfile} \
-                  || echo "ollama create ${name}: FAILED, see above" >&2
-              '') cfg.derivedModels
-            )}
-          '';
-        };
-      })
 
       (lib.mkIf cfg.exposeToContainers {
         networking.firewall.interfaces =

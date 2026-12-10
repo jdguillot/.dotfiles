@@ -26,14 +26,10 @@ let
   # Max 15 chars.
   bridgeName = "br-paperclip";
 
-  # LiteLLM models opencode may select (it rejects ids missing from the map);
-  # the last is its helper model, whose built-in default names a cloud model
-  # the gateway does not serve.
-  gatewayModels = [
-    "team-coder"
-    "team-small"
-  ];
-  gatewaySmallModel = "team-small";
+  # opencode rejects model ids missing from this map.
+  gatewayModels = [ "team-coder" ];
+  # opencode's default helper model is a cloud one the gateway lacks.
+  gatewaySmallModel = "team-coder";
 
   composeYaml = pkgs.replaceVars ./compose.yaml {
     NETWORK = traefikCfg.network;
