@@ -86,7 +86,8 @@ call it reversible; a config edit that has to land first; a companion
 image or app that must move with it (an Immich server bump moves the
 mobile app's minimum version; say so when the notes do). Give the step as
 a command when you can. Write exactly `Nothing beyond the deploy.` when
-nothing is needed.
+nothing is needed, and nothing after it: a reason it is safe belongs in
+`watch_for`.
 
 `highlights`: the two to five features or fixes in the window the reader
 would actually want to know about, given what the files show they run. A

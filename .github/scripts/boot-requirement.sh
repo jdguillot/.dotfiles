@@ -120,7 +120,9 @@ compare() {
                     + "new userspace cannot initialise against the loaded one, "
                     + "so `switch` fails activation |")
               | join("\n") )
-          + "\n\n```bash\n"
+          + "\n\nBefore merging, from a checkout of the branch of this pull request:"
+          + " merging makes deptui-agent `switch` these hosts, and that rolls back "
+          + "unless they already run this generation.\n\n```bash\n"
           + ( $must | map("deploy .#\(.host) --boot") | join("\n") )
           + "\n```\n\nThen reboot those hosts.\n\n"
         else "" end )

@@ -488,7 +488,9 @@ older one does. A release on fire is usually found out within days, and
 the bump that would have taken it is only a week away. Age comes from the
 earliest stable release on that line — `v3.8.0` for a `v3.8` tag —
 and a candidate no release maps to is taken as is: an unknown age is not a
-young one. A follower moves only if the image it follows did.
+young one. A follower moves only if the image it follows did, and a
+follower of a `skip`ped image is reported as skipped with it rather than as
+unchecked.
 
 The registry is read with plain `curl` against the OCI distribution API
 and an anonymous pull token taken from the registry's own
@@ -967,7 +969,9 @@ conflating them makes almost every week look like it needs manual work:
   library and the still-loaded module disagree on version, NVML refuses to
   initialise, and `nvidia-container-toolkit-cdi-generator` fails activation
   and takes docker, traefik, litellm and odysseus with it —
-  deploy-rs then rolls the whole thing back.
+  deploy-rs then rolls the whole thing back. The `--boot` deploy has to
+  come from the pull request's branch before the merge, because the merge
+  makes deptui-agent `switch` the host.
 
 The driver version is compared with the kernel suffix stripped. A
 kernel-module derivation is rebuilt and renamed for every kernel bump even

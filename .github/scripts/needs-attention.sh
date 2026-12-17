@@ -48,8 +48,9 @@ into() {
 if has "$rep/reboot.json"; then
   into act < <(jq -r '.[]
     | if .drivers then
-        "**Deploy `\(.host)` with `--boot`, then reboot it.** An out-of-tree driver moves "
-        + "(\(.drivers_from | join(", ")) → \(.drivers_to | join(", "))) and `switch` fails activation against the loaded one. See *Applying this bump*."
+        "**Before merging, deploy `\(.host)` from this branch with `--boot`, then reboot it.** An out-of-tree driver moves "
+        + "(\(.drivers_from | join(", ")) → \(.drivers_to | join(", "))) and `switch` fails activation against the loaded one; "
+        + "merging makes deptui-agent `switch` it, which rolls back unless the host already runs this generation. See *Applying this bump*."
       elif .series then
         "**`\(.host)` moves to a new kernel series: \(.kernel_from) → \(.kernel_to).** `switch` installs it; it runs, and anything that needs it works, only after a reboot."
       else empty end' "$rep/reboot.json")
@@ -81,7 +82,9 @@ if has "$sig/containers.json"; then
       .containers[]?
       | select(.name as $n | any($b[]; .name == $n))
       | select((.before_deploying // "" | gsub("^\\s+|\\s+$"; "")) as $t
-               | $t != "" and ($t | test("^Nothing beyond the deploy\\.?$") | not))
+               # The model tends to justify the sentinel after it ("... The
+               # snapshot covers it."), so it counts as a prefix.
+               | $t != "" and ($t | test("^Nothing beyond the deploy\\b") | not))
       | "**`\(.name)`: there is a step to take on the host before this deploys.** "
         + "It is the model'"'"'s reading, under *Before deploying* in *Containers*; merging deploys, so it comes first."' \
       "$sig/containers-verdict.json")

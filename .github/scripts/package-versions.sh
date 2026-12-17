@@ -105,8 +105,11 @@ compare() {
     | [ $names[]
         | . as $n
         | [ $targets[] | { t: ., old: ($a[.][$n] // null), new: ($b[.][$n] // null) } ] as $e
-        | ([ $e[].old | select(. != null) ] | unique) as $olds
-        | ([ $e[].new | select(. != null) ] | unique) as $news
+        # An unversioned entry of the same name (a wrapper on one target)
+        # adds "" beside the real version; drop it when a real one exists.
+        | def versions: unique | if length > 1 then map(select(. != "")) else . end;
+          ([ $e[].old | select(. != null) ] | versions) as $olds
+        | ([ $e[].new | select(. != null) ] | versions) as $news
         | { name: $n, olds: $olds, news: $news,
             # Where it actually moved, and where it could have.
             moved: [ $e[] | select(.old != null and .new != null and .old != .new) | .t ],

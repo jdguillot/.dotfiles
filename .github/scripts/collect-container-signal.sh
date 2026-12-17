@@ -389,7 +389,12 @@ while IFS=$'\t' read -r file lineno service ref hint; do
     [ "$f_forge" = github ] || f_slug=""
     rec=$(jq --arg f "$follows" '.track = "upstream-compose" | .follows = $f' <<<"$rec")
     echo "- follows \`$follows\` ($(jq -r '.state // "not found above"' <<<"$f_rec"), ${f_target:-?}): takes the tag \`$f_slug/${src_path:-?}\` names for service \`${src_service:-?}\` at that release" >> "$digest"
-    if [ -z "$f_target" ] || [ -z "$f_slug" ] || [ -z "$src_path" ] || [ -z "$src_service" ]; then
+    # A held leader holds its followers: the tag to take is the one paired
+    # with the leader's pin, and that pin is not moving.
+    if [ "$(jq -r '.state // empty' <<<"$f_rec")" = skipped ]; then
+      rec=$(jq --arg f "$follows" '.state = "skipped" | .note = ("follows " + $f + ", which is skipped")' <<<"$rec")
+      echo "- **skipped**: the image it follows is skipped, so it stays with it." >> "$digest"
+    elif [ -z "$f_target" ] || [ -z "$f_slug" ] || [ -z "$src_path" ] || [ -z "$src_service" ]; then
       rec=$(jq '.state = "unknown" | .note = "follows an image not resolved above it, or the hint lacks source=/service="' <<<"$rec")
       echo "- **not resolved**: the followed image has to be listed above this one in the same file, with a GitHub repository, and the hint needs \`source=\` and \`service=\`." >> "$digest"
     else
