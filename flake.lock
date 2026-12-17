@@ -192,11 +192,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1797536979,
-        "narHash": "sha256-nVn0M0eAI+ngNL9FiFRyzLF2yqwOWc1r1fDIIcVohiA=",
+        "lastModified": 1797540481,
+        "narHash": "sha256-cF6ve+Xk/UNAPM6qVKzzbBj3LKZYIpk1tbWqpoGDw2c=",
         "owner": "jdguillot",
         "repo": "deptui",
-        "rev": "3caf9a167c7549b7895467701d30798917462a4d",
+        "rev": "452250c4a56b208c31f8929664baac22760d95c8",
         "type": "github"
       },
       "original": {

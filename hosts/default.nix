@@ -10,8 +10,9 @@
 # homeConfigurations, and deploy.nodes from these fields -- registering a
 # host here is the only registration step.
 # `deployMode` (optional) is "switch" (default) or "boot": how deptui-agent
-# applies a new generation to the host -- "boot" installs it as the next
-# boot entry and restarts nothing until the host reboots.
+# applies a new generation to the host -- "boot" installs the system profile
+# as the next boot entry and restarts nothing until the host reboots; the
+# home profile still switches, in a separate step.
 # `system.hostKey` (optional) is the host's ed25519 PUBLIC host key -- just
 # the "ssh-ed25519 AAAA..." part, WITHOUT the leading hostname ssh-keyscan
 # prints (hostNames come from the attr name). modules/core/known-hosts pins

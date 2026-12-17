@@ -46,8 +46,10 @@ target is always `<username>@<hostname>`), and `deploy` is `null`,
 `deployMode` (optional) is `"switch"` (the default) or `"boot"`: how
 `deptui-agent` applies a new generation to that host. `"boot"` installs
 it as the next boot entry and restarts nothing until the host reboots,
-for a workstation that may be mid-task; the home profile, which has no
-boot mode, still activates live. The agent's host list on `ryzn-server`
+for a workstation that may be mid-task. That covers the system profile:
+the agent switches the home profile in a separate step of the same
+deploy, because deploy-rs's home-manager activation has no boot action
+and a home profile sent with `--boot` is never activated. The agent's host list on `ryzn-server`
 is derived from these entries, so this field is the whole configuration.
 
 Examples:

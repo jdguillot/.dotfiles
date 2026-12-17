@@ -209,10 +209,10 @@ Operational notes:
   gets its generation installed as the next boot entry and nothing
   restarted; the agent reports it deployed once the entry is in place, so
   CI's deploy summary says deployed while the host still runs the old
-  generation until it reboots. The home profile goes out in the same
-  `--boot` run, and deploy-rs has no boot action for home-manager, so it
-  is not activated (its profile link moves; the files follow on the next
-  switch or a manual `home-manager switch`).
+  generation until it reboots. Only the system profile goes out with
+  `--boot`: the agent switches the home profile in a separate step right
+  after, because deploy-rs's home-manager activation has no boot action
+  (under `--boot` it prints the activation script instead of running it).
 - A host whose out-of-tree driver version moves (the NVIDIA driver on
   ryzn-server) cannot `switch`: the CI deploy job marks it
   `deptui-agent boot-next HOST` before the kick (`boot-next.sh`), and the
