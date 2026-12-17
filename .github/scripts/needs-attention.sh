@@ -48,9 +48,9 @@ into() {
 if has "$rep/reboot.json"; then
   into act < <(jq -r '.[]
     | if .drivers then
-        "**Before merging, deploy `\(.host)` from this branch with `--boot`, then reboot it.** An out-of-tree driver moves "
-        + "(\(.drivers_from | join(", ")) → \(.drivers_to | join(", "))) and `switch` fails activation against the loaded one; "
-        + "merging makes deptui-agent `switch` it, which rolls back unless the host already runs this generation. See *Applying this bump*."
+        "**Reboot `\(.host)` after this deploys.** An out-of-tree driver moves "
+        + "(\(.drivers_from | join(", ")) → \(.drivers_to | join(", "))), which `switch` cannot apply to the running system, "
+        + "so the deploy job marks the host `boot-next` and deptui-agent installs it as the next boot entry. See *Applying this bump*."
       elif .series then
         "**`\(.host)` moves to a new kernel series: \(.kernel_from) → \(.kernel_to).** `switch` installs it; it runs, and anything that needs it works, only after a reboot."
       else empty end' "$rep/reboot.json")

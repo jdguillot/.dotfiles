@@ -209,8 +209,18 @@ Operational notes:
   gets its generation installed as the next boot entry and nothing
   restarted; the agent reports it deployed once the entry is in place, so
   CI's deploy summary says deployed while the host still runs the old
-  generation until it reboots. The home profile has no boot mode and
-  activates live as before.
+  generation until it reboots. The home profile goes out in the same
+  `--boot` run, and deploy-rs has no boot action for home-manager, so it
+  is not activated (its profile link moves; the files follow on the next
+  switch or a manual `home-manager switch`).
+- A host whose out-of-tree driver version moves (the NVIDIA driver on
+  ryzn-server) cannot `switch`: the CI deploy job marks it
+  `deptui-agent boot-next HOST` before the kick (`boot-next.sh`), and the
+  agent installs its system profile as the next boot entry while the home
+  profile switches as usual. Deploys keep using `--boot` until the agent
+  sees the host booted into that entry; `deptui-agent status` shows
+  `reboot pending into …` meanwhile. By hand: `deptui-agent boot-next
+  HOST [--watch W]` before a kick, `--revoke` to withdraw.
 - The agent generates its own ssh identity on first start;
   `deptui-agent pubkey` prints the public half, which lives in the
   shared `ssh.authorizedKeys` so every host already trusts it. Host keys

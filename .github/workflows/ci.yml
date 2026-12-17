@@ -292,10 +292,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Preflight
-        run: .github/scripts/preflight.sh deptui-agent jq
+        run: .github/scripts/preflight.sh deptui-agent jq git nix
       - name: Does this deploy update the agent?
         # Read before the kick, while the old agent still runs.
         run: .github/scripts/agent-update.sh >> "$GITHUB_ENV"
+      - name: Mark hosts that need --boot
+        # An out-of-tree driver move fails `switch`; those hosts get the
+        # generation as their next boot entry instead. A failure here stops
+        # the job before the kick.
+        run: .github/scripts/boot-next.sh
       - name: Kick deptui-agent
         run: |
           deptui-agent kick --watch fleet

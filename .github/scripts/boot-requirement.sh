@@ -39,7 +39,26 @@
 #   boot-requirement.sh record  <out.json>
 #   boot-requirement.sh compare <before.json> <after.json> [<rows.json>]
 #       markdown to stdout; the per-host rows as JSON to <rows.json>
+#   boot-requirement.sh drivers <flake> <host>
+#       the host's out-of-tree driver versions as JSON (null on WSL)
 set -euo pipefail
+
+# The host's out-of-tree driver versions as a sorted JSON list, kernel suffix
+# stripped; `null` for a host that boots no kernel of its own (WSL). Shared by
+# record() and the deploy job's boot-next.sh, so both compare the same thing.
+drivers() {
+  local flake="$1" host="$2" attr kv
+  attr="$flake#nixosConfigurations.$host.config"
+  if [ "$(nix eval --json "$attr.boot.kernel.enable")" != "true" ]; then
+    echo null
+    return
+  fi
+  # Stripped in jq rather than Nix so the evals stay plain attribute reads;
+  # `version` on a kernel-module derivation is "<driver>-<kernel>".
+  kv=$(nix eval --raw "$attr.boot.kernelPackages.kernel.version")
+  nix eval --json "$attr.boot.extraModulePackages" --apply 'map (p: p.version or p.name or "?")' |
+    jq -c --arg kv "$kv" 'map(sub("-" + $kv + "$"; "")) | sort'
+}
 
 record() {
   local out="$1" host
@@ -60,14 +79,11 @@ record() {
     k=$(nix eval --raw ".#nixosConfigurations.$host.config.system.build.kernel")
     i=$(nix eval --raw ".#nixosConfigurations.$host.config.system.build.initialRamdisk")
     m=$(nix eval --raw ".#nixosConfigurations.$host.config.system.modulesTree")
-    # Stripped in jq rather than Nix so the evals stay plain attribute reads;
-    # `version` on a kernel-module derivation is "<driver>-<kernel>".
     kv=$(nix eval --raw ".#nixosConfigurations.$host.config.boot.kernelPackages.kernel.version")
-    oot=$(nix eval --json ".#nixosConfigurations.$host.config.boot.extraModulePackages" \
-      --apply 'map (p: p.version or p.name or "?")')
+    oot=$(drivers . "$host")
     jq --arg h "$host" --arg k "$k" --arg i "$i" --arg m "$m" --arg kv "$kv" --argjson oot "$oot" \
-      '.[$h] = {kernel: $k, initrd: $i, modules: $m, kernelVersion: $kv,
-                drivers: ($oot | map(sub("-" + $kv + "$"; "")) | sort)}' "$out" > "$out.tmp"
+      '.[$h] = {kernel: $k, initrd: $i, modules: $m, kernelVersion: $kv, drivers: $oot}' \
+      "$out" > "$out.tmp"
     mv "$out.tmp" "$out"
     echo "::endgroup::" >&2
   done < <(nix eval .#nixosConfigurations --apply builtins.attrNames --json | tr -d '[]" ' | tr ',' '\n' | grep .)
@@ -112,7 +128,7 @@ compare() {
     | ( $rows | map(select((.drivers | not) and (.changed | length) > 0)) ) as $pending
     | ( $rows | map(select(.new)) ) as $fresh
     | ( if ($must | length) > 0 then
-          "### Deploy with `--boot`, then reboot\n\n"
+          "### Deployed with `--boot`; reboot afterwards\n\n"
           + "| Host | Why |\n|---|---|\n"
           + ( $must
               | map("| `\(.host)` | an out-of-tree module changed driver version "
@@ -120,11 +136,11 @@ compare() {
                     + "new userspace cannot initialise against the loaded one, "
                     + "so `switch` fails activation |")
               | join("\n") )
-          + "\n\nBefore merging, from a checkout of the branch of this pull request:"
-          + " merging makes deptui-agent `switch` these hosts, and that rolls back "
-          + "unless they already run this generation.\n\n```bash\n"
-          + ( $must | map("deploy .#\(.host) --boot") | join("\n") )
-          + "\n```\n\nThen reboot those hosts.\n\n"
+          + "\n\nNothing to do before merging: the deploy job sees the driver move, "
+          + "marks these hosts `deptui-agent boot-next`, and the agent installs the "
+          + "generation as their next boot entry (the home profile still switches). "
+          + "Their deploys keep using `--boot` until they reboot into it, so reboot "
+          + "them when convenient; until then the old driver and generation keep running.\n\n"
         else "" end )
       + ( if ($pending | length) > 0 then
             "### Reboot when convenient\n\n"
@@ -152,5 +168,6 @@ compare() {
 case "${1:-}" in
   record) record "$2" ;;
   compare) compare "$2" "$3" "${4:-}" ;;
-  *) echo "usage: $0 record <out.json> | compare <before.json> <after.json> [<rows.json>]" >&2; exit 2 ;;
+  drivers) drivers "$2" "$3" ;;
+  *) echo "usage: $0 record <out.json> | compare <before.json> <after.json> [<rows.json>] | drivers <flake> <host>" >&2; exit 2 ;;
 esac

@@ -964,14 +964,18 @@ conflating them makes almost every week look like it needs manual work:
   `--boot` would not help — both install the kernel, and only the reboot
   runs it. This is an ordinary NixOS pending reboot and needs no
   deploy-time action. Nearly every nixpkgs bump lands here.
-- **Deploy with `--boot`, then reboot.** An out-of-tree module's *driver
-  version* moved. Only then does `switch` actively break: the new userspace
-  library and the still-loaded module disagree on version, NVML refuses to
-  initialise, and `nvidia-container-toolkit-cdi-generator` fails activation
-  and takes docker, traefik, litellm and odysseus with it —
-  deploy-rs then rolls the whole thing back. The `--boot` deploy has to
-  come from the pull request's branch before the merge, because the merge
-  makes deptui-agent `switch` the host.
+- **Deployed with `--boot`; reboot afterwards.** An out-of-tree module's
+  *driver version* moved. Only then does `switch` actively break: the new
+  userspace library and the still-loaded module disagree on version, NVML
+  refuses to initialise, and `nvidia-container-toolkit-cdi-generator` fails
+  activation and takes docker, traefik, litellm and odysseus with it —
+  deploy-rs then rolls the whole thing back. Merging handles it: the
+  CI deploy job's `boot-next.sh` compares each host's drivers at the
+  revision it runs (deptui-agent's `deployed_rev`) with the new one, and
+  marks a host whose drivers moved `deptui-agent boot-next` before the
+  kick. The agent sends its system profile with `--boot` (home still
+  switches) and keeps doing so until it sees the host booted into that
+  entry. The person's part is the reboot.
 
 The driver version is compared with the kernel suffix stripped. A
 kernel-module derivation is rebuilt and renamed for every kernel bump even
@@ -1053,8 +1057,8 @@ downloaded run (`gh run download <run> -D run`, then
 
 It opens with **Before you merge**, written by
 `.github/scripts/needs-attention.sh` from what the other scripts recorded
-as JSON, with no model involved. *Needs you* lists a host that must be
-deployed with `--boot`, a host moving to a new kernel series, a bumped
+as JSON, with no model involved. *Needs you* lists a host that needs a
+reboot after a `--boot` deploy, a host moving to a new kernel series, a bumped
 image whose release notes carry a section upstream marks as needing
 action, a step the container model lists before deploying, every hold, a
 workaround fixed upstream and still in the tree, a staged branch that did
