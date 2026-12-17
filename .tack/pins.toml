@@ -31,6 +31,11 @@ url = "github:michalzubkowicz/nixos-management-skill/main"
 [inputs.dms.dms-plugins]
 url = "github:AvengeMedia/dms-plugins/master"
 
+# hthienloc's monorepo: quickCapture and typingSounds, whose standalone
+# repos were deleted when they moved here.
+[inputs.dms.dms-plugins-hthienloc]
+url = "github:hthienloc/dms-plugins/main"
+
 [inputs.dms.dms-plugin-dankscale]
 url = "github:dwright134/dms-dankscale/main"
 
@@ -49,14 +54,8 @@ url = "github:antonjah/nix-monitor/master"
 [inputs.dms.dms-plugin-nix-package-runner]
 url = "github:iahccc/NixPackageRunner/main"
 
-[inputs.dms.dms-plugin-quick-capture]
-url = "github:hthienloc/dms-quick-capture/main"
-
 [inputs.dms.dms-plugin-tailscale]
 url = "github:cglavin50/dms-tailscale/main"
-
-[inputs.dms.dms-plugin-typing-sounds]
-url = "github:hthienloc/dms-typing-sounds/main"
 
 # App sources built or run by modules.
 [inputs.astrotuxlauncher]

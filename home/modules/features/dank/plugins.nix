@@ -12,6 +12,7 @@ let
   # move one forward with `tack update <name>`, or all with `tack update dms`.
   sources = import ../../../../.tack;
   dmsPlugins = sources.dms-plugins;
+  hthienlocPlugins = sources.dms-plugins-hthienloc;
 
   # Attribute names are the plugin's own `id` from its plugin.json. DMS keys
   # both the directory under plugins/ and the entry in plugin_settings.json
@@ -27,9 +28,9 @@ let
     homeAssistantMonitor = sources.dms-plugin-hass;
     nixMonitor = sources.dms-plugin-nix-monitor;
     nixPackageRunner = sources.dms-plugin-nix-package-runner;
-    quickCapture = sources.dms-plugin-quick-capture;
+    quickCapture = "${hthienlocPlugins}/quickCapture";
     tailscale = sources.dms-plugin-tailscale;
-    typingSounds = sources.dms-plugin-typing-sounds;
+    typingSounds = "${hthienlocPlugins}/typingSounds";
   };
 
   pluginDir = "${config.xdg.configHome}/DankMaterialShell/plugins";

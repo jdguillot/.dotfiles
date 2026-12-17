@@ -11,10 +11,9 @@
     "dms-plugin-hass": "github:xxyangyoulin/dms-plugin-hass/master",
     "dms-plugin-nix-monitor": "github:antonjah/nix-monitor/master",
     "dms-plugin-nix-package-runner": "github:iahccc/NixPackageRunner/main",
-    "dms-plugin-quick-capture": "github:hthienloc/dms-quick-capture/main",
     "dms-plugin-tailscale": "github:cglavin50/dms-tailscale/main",
-    "dms-plugin-typing-sounds": "github:hthienloc/dms-typing-sounds/main",
     "dms-plugins": "github:AvengeMedia/dms-plugins/master",
+    "dms-plugins-hthienloc": "github:hthienloc/dms-plugins/main",
     "hyperskills": "github:hyperb1iss/hyperskills/main",
     "mattpocock-skills": "github:mattpocock/skills/main",
     "nix-skills": "github:nhooey/nix-skills/master",
@@ -170,19 +169,6 @@
     },
     "public": true
   },
-  "dms-plugin-quick-capture": {
-    "type": "github",
-    "owner": "hthienloc",
-    "repo": "dms-quick-capture",
-    "rev": "d9e4475404e29223fd68d60feadf2eab810d098e",
-    "narHash": "sha256-q1cuw1iCYIrgT7y46VEJGy77K2UIDnL7K+73aeDp+Nc=",
-    "lastModified": 1789780329,
-    "archive": {
-      "hash": "sha256-0dKu/flWkuXHuSnc5thuPko3/G2kY/Qfi+RZVJHAUnk=",
-      "outHash": "sha256-R514BqbGShzMzKbUqlEfdiC2UH0AVhRZM8P8KyTa8rU="
-    },
-    "public": true
-  },
   "dms-plugin-tailscale": {
     "type": "github",
     "owner": "cglavin50",
@@ -196,19 +182,6 @@
     },
     "public": true
   },
-  "dms-plugin-typing-sounds": {
-    "type": "github",
-    "owner": "hthienloc",
-    "repo": "dms-typing-sounds",
-    "rev": "0d61da952116aa18942128ca216bffc558684fdf",
-    "narHash": "sha256-pWeyreTQvLhq/ka/mBTyo+kBxG8WSUdhPZCgQSx90hI=",
-    "lastModified": 1787476288,
-    "archive": {
-      "hash": "sha256-8PuTVvgPBBLW6rGVL8i7xDcfJfWOodkUe2boZecBjpw=",
-      "outHash": "sha256-ZdEOAbhez/6JB/4f5nGtxSgvkMIZrWVazdCTSGtcZ2A="
-    },
-    "public": true
-  },
   "dms-plugins": {
     "type": "github",
     "owner": "AvengeMedia",
@@ -219,6 +192,19 @@
     "archive": {
       "hash": "sha256-0CjJqwtvNaG+m2slwleGSYdCY1+TIlCoE/RSvcakYkU=",
       "outHash": "sha256-jcixYhRAkGyXUMzQTFy7DUgKHlXq+tZyclYKXfaYusM="
+    },
+    "public": true
+  },
+  "dms-plugins-hthienloc": {
+    "type": "github",
+    "owner": "hthienloc",
+    "repo": "dms-plugins",
+    "rev": "aa909d79ad0dfe70c39a02d836aa96b32e483abc",
+    "narHash": "sha256-BACRTekgfppj6R4rrGz2rdV/mK+0Y0psINSf1WpzaBA=",
+    "lastModified": 1797320643,
+    "archive": {
+      "hash": "sha256-n/YiYf/wHyUpfUBZlT8K7S75VFQXsVV+l6wWbgCLPDE=",
+      "outHash": "sha256-Q0THfDGeBA1Yh+FSPRU3Q1x7md9TYYeV25PACDJ3NZE="
     },
     "public": true
   },
