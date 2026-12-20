@@ -1,7 +1,7 @@
-# Immich system settings (native config-file format, merged over upstream
-# defaults: https://docs.immich.app/install/config-file). Placeholders are
-# filled by the module. Anything not listed keeps its default; while this
-# file is in use the admin UI settings pages are read-only.
+# Immich system settings (native config-file format, layered over upstream
+# defaults and UI-saved values: https://docs.immich.app/install/config-file).
+# Placeholders are filled by the module. Keys set here are locked in the
+# admin UI; anything not listed takes its UI-saved value, else the default.
 
 server:
   externalDomain: "https://@PUBLIC_HOST@"
