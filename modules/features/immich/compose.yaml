@@ -10,10 +10,7 @@ services:
     # The one pin: the ML containers and the mlServer host render their
     # tags from this line (the module reads it). Immich ships breaking
     # changes on minor versions and the mobile app tracks the server.
-    # WORKAROUND(immich-ml-openvino-v3-4-2)
-    # bump: skip
-    # END WORKAROUND(immich-ml-openvino-v3-4-2)
-    image: ghcr.io/immich-app/immich-server:v3.4.1
+    image: ghcr.io/immich-app/immich-server:v4.0.0
     container_name: immich-server
     # "no", not unless-stopped: docker would otherwise restore this at
     # boot before the unit's ExecStartPre stages secrets into /run.
@@ -37,8 +34,8 @@ services:
       DB_DATABASE_NAME: immich
       DB_PASSWORD: "${DB_PASSWORD}"
       REDIS_HOSTNAME: redis
-      # System settings come from the rendered config file; the admin UI
-      # settings pages turn read-only.
+      # System settings come from the rendered config file; the keys it sets
+      # are locked in the admin UI, the rest stay editable there.
       IMMICH_CONFIG_FILE: /config/immich-config.yaml
 
     volumes:
@@ -48,6 +45,8 @@ services:
       - "@DATA_DIR@:/data"
       # Regenerable and latency-sensitive (every grid scroll): local disk.
       - "@STATE_DIR@/thumbs:/data/thumbs"
+      # Re-downloadable server data (reverse geocoding, ...): local disk.
+      - "@STATE_DIR@/cache:/cache"
       - /etc/immich/immich-config.yaml:/config/immich-config.yaml:ro
       - /etc/localtime:/etc/localtime:ro
 
@@ -98,9 +97,11 @@ services:
     # Immich's own build: Postgres + VectorChord. The server checks the
     # extension versions at start and updates the extension one way, so
     # this takes the tag upstream's compose names beside the server
-    # release above, never the registry's newest.
+    # release above, never the registry's newest. The -upgrade variant
+    # pg_upgrades the 14 cluster into data/19 and keeps it as data/14.bak;
+    # the plain tag refuses an older cluster.
     # bump: follows=ghcr.io/immich-app/immich-server source=docker/docker-compose.yml service=database
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
     container_name: immich-postgres
     restart: "no"
 
