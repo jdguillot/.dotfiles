@@ -1,0 +1,35 @@
+services:
+  mealie:
+    image: ghcr.io/mealie-recipes/mealie:v3.33.0
+    container_name: mealie
+    restart: "no"
+
+    environment:
+      TZ: "@TZ@"
+      BASE_URL: "@BASE_URL@"
+      ALLOW_SIGNUP: "false"
+      # PUID/PGID stay at the image's 911: the entrypoint chowns /app to
+      # it on every start, so no host account owns the data.
+
+    volumes:
+      - "@STATE_DIR@:/app/data"
+
+    # Upstream recommends a limit: Python otherwise pre-allocates against
+    # the host's RAM and idles high.
+    deploy:
+      resources:
+        limits:
+          memory: "@MEMORY@"
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    networks:
+      - "@NETWORK@"
+
+networks:
+  "@NETWORK@":
+    external: true

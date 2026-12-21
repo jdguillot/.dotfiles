@@ -241,6 +241,11 @@ in
         downloadsDir = "/mnt/media/downloads";
       };
 
+      mealie = {
+        enable = true;
+        publicHost = "mealie.cyberfighter.space";
+      };
+
       sops.deployUserAgeKey = true;
     };
   };

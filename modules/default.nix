@@ -31,6 +31,7 @@
     ./features/pinchflat/default.nix
     ./features/upsnap/default.nix
     ./features/homarr/default.nix
+    ./features/mealie/default.nix
     ./features/forgejo/default.nix
     ./features/zigbee2mqtt/default.nix
     ./features/pihole/default.nix
