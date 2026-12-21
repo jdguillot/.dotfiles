@@ -90,16 +90,17 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
 - Desktop and hardware: `desktop`, `graphics`, `sound`, `fonts`,
   `bluetooth`, `gaze`
 - Connectivity and access: `networking`, `ssh`, `tailscale`, `vpn`,
-  `kdeconnect`
+  `kdeconnect`, `cloudflared`
 - Packaging and apps: `flatpak`, `cachix`, `onepassword`, `vscode`,
   `helixnotes`
 - Services and infrastructure: `docker`, `compose`, `traefik`, `attic`,
   `immich`, `frigate`, `localkit`, `pinchflat`, `upsnap`, `homarr`, `mealie`,
-  `forgejo`, `zigbee2mqtt`, `pihole`, `github-runner`, `sops`,
+  `forgejo`, `zigbee2mqtt`, `pihole`, `syncthing`, `github-runner`, `sops`,
   `proxmox`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
   `gameserver.astroneer`, `gameserver.playit`
-- AI agents: `ai.paperclip`
+- AI agents: `ai.ollama`, `ai.litellm`, `ai.paperclip`, `ai.odysseus`,
+  `searxng`
 
 Common host shape:
 
