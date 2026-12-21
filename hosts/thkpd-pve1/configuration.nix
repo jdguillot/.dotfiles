@@ -244,6 +244,8 @@ in
       mealie = {
         enable = true;
         publicHost = "mealie.cyberfighter.space";
+        # Invited tailnet members reach it at mealie.<tailnet>.ts.net.
+        tailnetService.enable = true;
       };
 
       sops.deployUserAgeKey = true;

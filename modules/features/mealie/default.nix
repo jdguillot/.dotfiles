@@ -13,6 +13,8 @@ let
   # upstream warns SQLite corrupts on NAS storage; snapshotted before every start.
   stateDir = "/var/lib/mealie";
 
+  tailnetServiceName = "mealie";
+
   composeYaml = pkgs.replaceVars ./compose.yaml {
     TZ = config.time.timeZone;
     BASE_URL = "https://${cfg.publicHost}";
@@ -30,6 +32,15 @@ in
       example = "mealie.example.com";
       description = "Hostname traefik routes to the UI; the only way in, as no port is published. Also Mealie's BASE_URL. The DNS record is yours to create.";
     };
+
+    tailnetService = {
+      enable = lib.mkEnableOption ''
+        a Tailscale Service (`svc:<name>`) serving Mealie at
+        https://<name>.<tailnet>.ts.net through traefik. The host must be
+        tagged, and the service needs a grant and host approval in the
+        tailnet policy
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -37,6 +48,10 @@ in
       {
         assertion = traefikCfg.enable;
         message = "cyberfighter.features.mealie needs cyberfighter.features.traefik.enable = true.";
+      }
+      {
+        assertion = cfg.tailnetService.enable -> config.cyberfighter.features.tailscale.enable;
+        message = "cyberfighter.features.mealie.tailnetService needs cyberfighter.features.tailscale.enable = true.";
       }
     ];
 
@@ -52,6 +67,21 @@ in
       auth = "none";
     };
     cyberfighter.features.traefik.claimedRoutes = [ "mealie" ];
+
+    # https+insecure: the config file only terminates TLS for an https
+    # backend, and traefik's default cert on 127.0.0.1 is self-signed.
+    cyberfighter.features.traefik.dynamicFiles = lib.mkIf cfg.tailnetService.enable {
+      "mealie-tailnet.toml" = pkgs.replaceVars ./traefik-tailnet.toml {
+        SERVICE = tailnetServiceName;
+      };
+    };
+    services.tailscale.serve = lib.mkIf cfg.tailnetService.enable {
+      enable = true;
+      services.${tailnetServiceName} = {
+        endpoints."tcp:443" = "https+insecure://127.0.0.1:443";
+        advertised = true;
+      };
+    };
 
     cyberfighter.features.compose.projects.mealie = {
       description = "Mealie recipe manager (docker compose)";
