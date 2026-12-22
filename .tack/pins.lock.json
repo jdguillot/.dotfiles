@@ -65,18 +65,18 @@
   },
   "b2-mcp": {
     "type": "github",
-    "owner": "backblaze-labs",
+    "owner": "Backblaze",
     "repo": "b2-mcp",
-    "rev": "188efaf7c2bc29a260a679d2ca73483ce66fc1e0",
-    "narHash": "sha256-wpKg6oDDeYwDt8AZxEgF9+XXvKvE2LabW05ph5Y5Odc=",
-    "lastModified": 1790718282,
+    "rev": "cc53a9f3b3bcc2f2f68b06171f00b4a9e42af7e3",
+    "narHash": "sha256-uWMBzo5ij3mQEyq7zKlL8eEUiPt5EX7sWGr/Uij8Fvw=",
+    "lastModified": 1797628439,
     "archive": {
-      "hash": "sha256-aqoBq8XxHqYDYD7TWTqKPXeVMOii25lypWJy1LzUsL4=",
-      "outHash": "sha256-c8JK33lpJPidnaZUeIiyWuXLrqBiy5pPTVkoRH857GY="
+      "hash": "sha256-LinPjIRPBo9SorOQhVvx5VC9mLbB45RVGcGYgz8R08o=",
+      "outHash": "sha256-8/XUtiEpgWNV5ivqukqfIl5sz2xzooKHlXbHH1370z0="
     },
     "public": true,
-    "tag": "v0.2.2",
-    "version": "0.2.2"
+    "tag": "v0.2.4",
+    "version": "0.2.4"
   },
   "claude-code-extensions": {
     "type": "github",

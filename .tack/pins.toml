@@ -72,7 +72,7 @@ url = "github:omerxx/tmux-sessionx/main"
 # Frozen: each bump also needs the derivation's dependency hash refreshed
 # (pnpmDeps / vendorHash), so they move only on `tack update <name>`.
 [inputs.b2-mcp]
-url = "github:backblaze-labs/b2-mcp"
+url = "github:Backblaze/b2-mcp"
 tag = "v{version}"
 frozen = true
 
