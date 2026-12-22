@@ -26,10 +26,7 @@ let
   ludusaviGamesArgs = lib.escapeShellArgs cfg.ludusavi.games;
 in
 {
-  imports = [
-    ./astroneer/default.nix
-    ./playit/default.nix
-  ];
+  imports = [ ./astroneer/default.nix ];
 
   options.cyberfighter.features.gameserver = {
     enable = lib.mkEnableOption "Game server host infrastructure";
