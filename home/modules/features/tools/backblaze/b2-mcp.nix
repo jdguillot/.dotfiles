@@ -1,4 +1,4 @@
-# Backblaze's official B2 MCP server (backblaze-labs/b2-mcp), built from the
+# Backblaze's official B2 MCP server (Backblaze/b2-mcp), built from the
 # release tag. The pin is frozen: a bump also needs the pnpmDeps hash
 # refreshed, so `tack update b2-mcp` (it stays frozen), then fix the hash.
 { pkgs }:
@@ -27,7 +27,7 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     inherit pnpm;
     fetcherVersion = 5;
-    hash = "sha256-cUcsreJ/M+s1aUyDlC6khWZcxMTE1YH6ohdppHPADsM=";
+    hash = "sha256-q2abuguQEhAlp/31+OZcxFCTPy0V3guFZ46tcTso0bI=";
   };
 
   installPhase = ''
@@ -43,7 +43,7 @@ pkgs.stdenv.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Backblaze B2 Cloud Storage MCP server";
-    homepage = "https://github.com/backblaze-labs/b2-mcp";
+    homepage = "https://github.com/Backblaze/b2-mcp";
     license = pkgs.lib.licenses.mit;
     mainProgram = "b2-mcp";
   };

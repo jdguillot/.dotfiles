@@ -98,7 +98,7 @@ Feature modules live under `cyberfighter.features.*` and currently cover:
   `forgejo`, `zigbee2mqtt`, `pihole`, `github-runner`, `sops`,
   `proxmox`
 - Gaming and hosting: `gaming`, `sunshine`, `gameserver`,
-  `gameserver.astroneer`, `gameserver.playit`
+  `gameserver.astroneer`
 - AI agents: `ai.paperclip`
 
 Common host shape:
