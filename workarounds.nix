@@ -148,6 +148,42 @@
   };
   # END WORKAROUND(nouveau-gp108-oops)
 
+  # WORKAROUND(nixos-binsh-bin-tmp)
+  nixos-binsh-bin-tmp = {
+    title = "binsh activation fails migrating a /bin that holds more than sh";
+    added = "2026-12-22";
+    hosts = [ ];
+    problem = ''
+      nixpkgs now makes /bin a symlink to usr/bin. Its binsh activation
+      snippet exchanges the old /bin directory into /.bin.tmp, deletes only
+      sh from it and rmdirs it, so any other entry (NixOS-WSL's links, a
+      stray /bin/true) fails the activation and leaves /.bin.tmp behind,
+      after which every later activation fails too. deploy-rs rolls the
+      host back. thkpd-pve1 and work-nix-wsl hit it on the 2026-12-22 bump.
+    '';
+    workaround = ''
+      modules/core/system replaces the snippet (mkForce) with upstream's
+      fixed version: it clears a stale /.bin.tmp first and rm -rf's the
+      exchanged directory.
+    '';
+    files = [ "modules/core/system/default.nix" ];
+    upstream = {
+      issue = "https://github.com/NixOS/nixpkgs/issues/603826";
+      fix = "https://github.com/NixOS/nixpkgs/pull/603960";
+    };
+    resolved = {
+      kind = "commit";
+      input = "nixpkgs";
+      sha = "f6d37acc2a91ccbcc63a5f0af5c80f61b9215248";
+    };
+    retire = "auto";
+    removal = ''
+      Delete the fenced override in modules/core/system/default.nix and
+      this entry; the probe proves the pinned nixpkgs carries the fix.
+    '';
+  };
+  # END WORKAROUND(nixos-binsh-bin-tmp)
+
   # WORKAROUND(odysseus-internal-port)
   odysseus-internal-port = {
     title = "Odysseus loopback tools call port 7011; the container listens on 7000";

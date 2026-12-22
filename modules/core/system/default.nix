@@ -104,6 +104,29 @@ in
     # weeks of logs on these hosts and was 1.2G on a disk at 88%.
     services.journald.settings.Journal.SystemMaxUse = lib.mkDefault "500M";
 
+    # WORKAROUND(nixos-binsh-bin-tmp)
+    # Upstream's snippet with its fix applied: a /bin holding more than sh,
+    # or a /.bin.tmp left by an earlier failed run, no longer fails it.
+    system.activationScripts.binsh = lib.mkForce (
+      lib.stringAfter [ "stdio" ] (
+        lib.optionalString config.environment.createBinSh ''
+          mkdir -p -m 0755 /usr/bin
+          ln -sfn "${config.environment.binsh}" /usr/bin/.sh.tmp
+          mv /usr/bin/.sh.tmp /usr/bin/sh
+
+          rm -rf /.bin.tmp
+          ln -sfn usr/bin /.bin.tmp
+          if [ -d /bin ] && [ ! -L /bin ]; then
+            mv --exchange --no-target-directory /.bin.tmp /bin
+            rm -rf /.bin.tmp
+          else
+            mv --no-target-directory /.bin.tmp /bin
+          fi
+        ''
+      )
+    );
+    # END WORKAROUND(nixos-binsh-bin-tmp)
+
     i18n.defaultLocale = locale;
     i18n.extraLocaleSettings = {
       LC_ADDRESS = locale;
