@@ -23,6 +23,33 @@ let
   truenasReady = wanted "truenas" && config.cyberfighter.features.sops.enable;
   truenasPackage = import ./truenas-mcp.nix { inherit pkgs; };
   tnSecret = name: config.sops.secrets.${name}.path;
+  # The server reads its systems from a JSON file; host and owner are
+  # private, so it is written from sops at launch, somewhere the server may
+  # rewrite it (it records each key's id there).
+  truenasLauncher = pkgs.writeShellApplication {
+    name = "truenas-mcp";
+    runtimeInputs = [ pkgs.jq ];
+    text = ''
+      dir="''${XDG_RUNTIME_DIR:-$(mktemp -d)}/truenas-mcp"
+      mkdir -p "$dir"
+      chmod 700 "$dir"
+      umask 077
+      host=$(sed -E 's#^[a-z]+://##; s#/.*$##' "${tnSecret tn.urlSecret}")
+      user=$(cat "${tnSecret tn.userSecret}")
+      tmp=$(mktemp -p "$dir")
+      jq -n --arg host "$host" --arg user "$user" '{
+        readOnly: true,
+        systems: [{ name: "truenas", host: $host, username: $user, apiKeyEnv: "TRUENAS_API_KEY" }]
+      }' > "$tmp"
+      mv "$tmp" "$dir/config.json"
+      TRUENAS_API_KEY=$(cat "${tnSecret tn.keySecret}")
+      export TRUENAS_API_KEY
+      ${lib.optionalString (tn.tlsCaSecret != null) ''
+        export NODE_EXTRA_CA_CERTS="${tnSecret tn.tlsCaSecret}"
+      ''}
+      exec ${truenasPackage}/bin/truenas-mcp --config "$dir/config.json" "$@"
+    '';
+  };
 
   # One catalog drives everything; per-entry `default` decides whether a
   # server ships globally, and cfg.use.<name> overrides it per home.
@@ -95,26 +122,11 @@ let
       };
     };
 
-    # TrueNAS's own server, read-only: write tools are hidden, and a key
+    # TrueNAS's official server, read-only: write tools are hidden, and a key
     # owned by a Read-Only Administrator makes TrueNAS refuse writes too.
-    # Cloud sync and rsync runs show up as jobs (query_jobs).
     truenas = {
       default = false;
-      server = {
-        command = "${truenasPackage}/bin/truenas-mcp";
-        args = [ "--read-only" ];
-        env = {
-          TRUENAS_MCP_READ_ONLY = "1";
-          # Private host and owner: read from sops at launch.
-          TRUENAS_URL.file = tnSecret tn.urlSecret;
-          TRUENAS_API_USER.file = tnSecret tn.userSecret;
-          # Read by the server itself, which requires a 0600/0400 file.
-          TRUENAS_API_KEY_FILE = tnSecret tn.keySecret;
-        }
-        // lib.optionalAttrs (tn.tlsCaSecret != null) {
-          TRUENAS_TLS_CA = tnSecret tn.tlsCaSecret;
-        };
-      };
+      server.command = lib.getExe truenasLauncher;
     };
 
     # curl covers most retrieval from Bash.
@@ -182,7 +194,7 @@ in
       urlSecret = lib.mkOption {
         type = lib.types.str;
         default = "truenas/url";
-        description = "sops secret (secrets/secrets.yaml) with the TrueNAS host or wss:// URL.";
+        description = "sops secret (secrets/secrets.yaml) with the TrueNAS host[:port]; a URL is reduced to its host.";
       };
       userSecret = lib.mkOption {
         type = lib.types.str;
@@ -198,7 +210,7 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "truenas/tls-ca";
-        description = "Optional sops secret with the PEM certificate to trust (TrueNAS's self-signed one).";
+        description = "Optional sops secret with a PEM certificate to trust (TrueNAS's self-signed one), passed to Node as NODE_EXTRA_CA_CERTS.";
       };
     };
 

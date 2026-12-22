@@ -3,7 +3,7 @@
     "anthropic-skills": "github:anthropics/skills/main",
     "astrotuxlauncher": "github:JoeJoeTV/AstroTuxLauncher",
     "autoskills": "github:midudev/autoskills/main",
-    "b2-mcp": "github:backblaze-labs/b2-mcp",
+    "b2-mcp": "github:Backblaze/b2-mcp",
     "claude-code-extensions": "github:nodnarbnitram/claude-code-extensions/main",
     "dms-plugin-dankscale": "github:dwright134/dms-dankscale/main",
     "dms-plugin-developer-utilities": "github:xxyangyoulin/dms-plugin-developer-utilities/master",
@@ -20,7 +20,7 @@
     "nixos-management-skill": "github:michalzubkowicz/nixos-management-skill/main",
     "odysseus": "github:odysseus-dev/odysseus/dev",
     "tmux-sessionx": "github:omerxx/tmux-sessionx/main",
-    "truenas-mcp": "github:truenas/truenas-mcp"
+    "truenas-mcp": "github:truenas/mcp"
   },
   "anthropic-skills": {
     "type": "github",
@@ -289,16 +289,16 @@
   "truenas-mcp": {
     "type": "github",
     "owner": "truenas",
-    "repo": "truenas-mcp",
-    "rev": "b01f69021991d587bc4ff46a30eb6fe6d3797c40",
-    "narHash": "sha256-GgZ8I4kRxJNrctqSg/PxAaksgdekQPL3bD4+eK2wCIU=",
-    "lastModified": 1795189626,
+    "repo": "mcp",
+    "rev": "493341bacc29853d6d303cec39d667c8ab5acbbd",
+    "narHash": "sha256-mKgkXxLGojx7gW+4F+YFBOpz2Ves2Qmy6s6NhErMdOE=",
+    "lastModified": 1797365102,
     "archive": {
-      "hash": "sha256-oXOKslg9n56zDT09D9pD8hO9s9lyDVnTGVtrDRdkwjQ=",
-      "outHash": "sha256-89CYt2d5BrZ2Ke1BURVcMa3BU4mLaSxpxGzNf/PYtRw="
+      "hash": "sha256-C6OMMyqZhMZZWA3q/0nUWZ+KcshESp8DdRMROpxvuWI=",
+      "outHash": "sha256-uLjFQ7e4a8dF+tyydyk8wJxFFKI4uqb3YvfY10V+tmA="
     },
     "public": true,
-    "tag": "v1.0.1",
-    "version": "1.0.1"
+    "tag": "v0.2.1",
+    "version": "0.2.1"
   }
 }
