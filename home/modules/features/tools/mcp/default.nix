@@ -22,7 +22,10 @@ let
   tn = cfg.truenas;
   truenasReady = wanted "truenas" && config.cyberfighter.features.sops.enable;
   truenasPackage = import ./truenas-mcp.nix { inherit pkgs; };
-  tnSecret = name: config.sops.secrets.${name}.path;
+  # Registered under mcp/ so the files can't collide with a flat secret
+  # of the same name (the ssh module's "truenas" host entry).
+  tnName = key: "mcp/${key}";
+  tnSecret = key: config.sops.secrets.${tnName key}.path;
   # The server reads its systems from a JSON file; host and owner are
   # private, so it is written from sops at launch, somewhere the server may
   # rewrite it (it records each key's id there).
@@ -249,18 +252,24 @@ in
         };
       }
       (lib.mkIf truenasReady (
-        lib.genAttrs
-          (
-            [
-              tn.urlSecret
-              tn.userSecret
-              tn.keySecret
-            ]
-            ++ lib.optional (tn.tlsCaSecret != null) tn.tlsCaSecret
-          )
-          (_: {
-            sopsFile = secretsYaml;
-          })
+        lib.listToAttrs (
+          map
+            (key: {
+              name = tnName key;
+              value = {
+                inherit key;
+                sopsFile = secretsYaml;
+              };
+            })
+            (
+              [
+                tn.urlSecret
+                tn.userSecret
+                tn.keySecret
+              ]
+              ++ lib.optional (tn.tlsCaSecret != null) tn.tlsCaSecret
+            )
+        )
       ))
     ];
     # Single source of truth for MCP servers; consumers below pick these up.
