@@ -321,6 +321,32 @@ in
   networking.useNetworkd = true;
 
   systemd = {
+    # Cross-arch container builds (Forgejo Actions builds pickarr for amd64
+    # and arm64). NixOS does not mount binfmt_misc by default, and QEMU
+    # handlers registered from a throwaway container vanish with it, so the
+    # filesystem has to exist on the host and the registration be a unit.
+    mounts = [
+      {
+        what = "binfmt_misc";
+        where = "/proc/sys/fs/binfmt_misc";
+        type = "binfmt_misc";
+        wantedBy = [ "basic.target" ];
+      }
+    ];
+
+    services.qemu-binfmt = {
+      description = "Register QEMU binfmt handlers for cross-arch containers";
+      after = [ "docker.service" ];
+      wants = [ "docker.service" ];
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        ExecStart =
+          "${pkgs.docker}/bin/docker run --privileged --rm tonistiigi/binfmt --install arm64";
+      };
+    };
+
     network = {
 
       networks."10-lan" = {
