@@ -19,3 +19,13 @@ cache:
 
 container:
   privileged: false
+  # Mount the host docker socket into the JOB containers so CI
+  # workflows can run `docker build`/`docker push` (docker:cli steps).
+  # The runner container itself already has /var/run/docker.sock and
+  # DOCKER_HOST set; without this key forgejo-runner 13.x starts job
+  # containers with no daemon access at all and every image-build
+  # workflow dies on "failed to connect to the docker API at
+  # unix:///var/run/docker.sock". The runner launches the job
+  # containers through this same host, which matches the compose's
+  # DOCKER_HOST, so nothing else changes.
+  docker_host: "unix:///var/run/docker.sock"
