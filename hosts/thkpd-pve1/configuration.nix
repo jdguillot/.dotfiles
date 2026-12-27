@@ -342,8 +342,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
-        ExecStart =
-          "${pkgs.docker}/bin/docker run --privileged --rm tonistiigi/binfmt --install arm64";
+        ExecStart = "${pkgs.docker}/bin/docker run --privileged --rm tonistiigi/binfmt --install arm64";
       };
     };
 
