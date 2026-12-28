@@ -219,6 +219,13 @@ Each of these modules keeps a `*File` escape hatch (`tokenFile`,
 `authKeyFile`, …) taking an explicit path for non-sops sources; setting
 it bypasses the module's sops declaration.
 
+Note that sops-nix lays every secret out by name in one directory, so a
+flat secret name and a nested one sharing its prefix collide (`truenas`
+as a file vs `truenas/api-key`, which needs `truenas/` to be a directory).
+This is why the `tools.mcp` module registers its TrueNAS secrets as
+`mcp/truenas/*` rather than `truenas/*`: the SSH module's flat `truenas`
+host secret would otherwise block them.
+
 ### Referencing a system secret directly
 
 For upstream services with no `cyberfighter.*` module (e.g.
