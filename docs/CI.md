@@ -706,11 +706,26 @@ retry, the entry is reported as failed (`--undo-retry`), and the build runs
 again, so a retry can never cost the week its bump. Then `--add-new` adds the
 entries the agent wrote to the report, which was generated before it ran.
 
-The attempt is bounded: `fix-timeout-minutes` (default 60, changeable on a
-manual dispatch) is both a `timeout` around the run and a line in the prompt,
-so the agent can wind down and write its notes rather than only being killed.
-An hour rather than half of one because the model is on this host's loopback
-and shares the GPU with whatever else is running. The failure mode being
+Before it starts, `.github/scripts/root-failures.sh` reduces
+`build-failure.log` to `root-failures.md`: each derivation whose own builder
+failed (or whose fixed-output hash mismatched) and each evaluation error,
+listed once with the targets it broke and the log line where it starts.
+`check-and-build.sh` writes a `### target:` line ahead of each target's
+stderr so the script can attribute them. A broken package otherwise appears
+dozens of times, once per target and once per dependent that failed with it,
+and in the 2026-12-29 run the agent was still discovering the third of four
+breakages 37 minutes into its hour. The list is uploaded with the run's
+report.
+
+The attempt is bounded, and the bound scales with that list: 45 minutes plus
+15 per root failure, capped at 120 (`FIX_BUDGET_*` on the step), so a
+one-breakage week keeps the hour it always had and a four-breakage week gets
+105 minutes. The model is on this host's loopback and shares the GPU, which
+puts about two minutes between its steps, so the time a fix needs grows with
+the number of breakages rather than with the run. A non-zero
+`fix-timeout-minutes` on a manual dispatch replaces the computed value. The
+budget is both a `timeout` around the run and a line in the prompt, so the
+agent can wind down and write its notes rather than only being killed. The failure mode being
 guarded against is not a wrong edit -- a wrong edit fails the re-check and no
 pull request opens -- but *no* edit: an agent chasing a bad hypothesis holds
 the concurrency group and the GPU indefinitely. On a timeout the step appends
@@ -1102,7 +1117,8 @@ rejects any push whose diff touches `.github/workflows/`, which a staged
 branch that changes this workflow does.
 
 Manual dispatch takes three inputs: `skip-scan` bumps everything without the
-triage pass, `fix-timeout-minutes` changes the fix agent's budget, and `hold`
+triage pass, `fix-timeout-minutes` sets the fix agent's budget (0, the
+default, scales it with the root failures), and `hold`
 takes a space-separated list of sources — flake inputs, tack pins or
 watched containers — to hold regardless of what the triage says.
 
