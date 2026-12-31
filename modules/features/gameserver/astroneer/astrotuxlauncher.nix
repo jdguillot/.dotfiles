@@ -52,16 +52,15 @@ let
   ];
 
 in
-pkgs.python3Packages.buildPythonApplication {
+# A script tree run by pythonEnv, not a Python package: buildPythonApplication's
+# hooks expect package metadata the upstream repo does not ship.
+pkgs.stdenvNoCC.mkDerivation {
   pname = "AstroTuxLauncher";
   inherit version src;
 
-  format = "other";
-
-  nativeBuildInputs = [
-    pythonEnv
-    pkgs.makeWrapper
-  ];
+  nativeBuildInputs = [ pkgs.makeWrapper ];
+  # So patchShebangs points any python script under libexec at pythonEnv.
+  buildInputs = [ pythonEnv ];
 
   dontBuild = true;
 

@@ -148,42 +148,6 @@
   };
   # END WORKAROUND(nouveau-gp108-oops)
 
-  # WORKAROUND(nixos-binsh-bin-tmp)
-  nixos-binsh-bin-tmp = {
-    title = "binsh activation fails migrating a /bin that holds more than sh";
-    added = "2026-12-22";
-    hosts = [ ];
-    problem = ''
-      nixpkgs now makes /bin a symlink to usr/bin. Its binsh activation
-      snippet exchanges the old /bin directory into /.bin.tmp, deletes only
-      sh from it and rmdirs it, so any other entry (NixOS-WSL's links, a
-      stray /bin/true) fails the activation and leaves /.bin.tmp behind,
-      after which every later activation fails too. deploy-rs rolls the
-      host back. thkpd-pve1 and work-nix-wsl hit it on the 2026-12-22 bump.
-    '';
-    workaround = ''
-      modules/core/system replaces the snippet (mkForce) with upstream's
-      fixed version: it clears a stale /.bin.tmp first and rm -rf's the
-      exchanged directory.
-    '';
-    files = [ "modules/core/system/default.nix" ];
-    upstream = {
-      issue = "https://github.com/NixOS/nixpkgs/issues/603826";
-      fix = "https://github.com/NixOS/nixpkgs/pull/603960";
-    };
-    resolved = {
-      kind = "commit";
-      input = "nixpkgs";
-      sha = "f6d37acc2a91ccbcc63a5f0af5c80f61b9215248";
-    };
-    retire = "auto";
-    removal = ''
-      Delete the fenced override in modules/core/system/default.nix and
-      this entry; the probe proves the pinned nixpkgs carries the fix.
-    '';
-  };
-  # END WORKAROUND(nixos-binsh-bin-tmp)
-
   # WORKAROUND(odysseus-internal-port)
   odysseus-internal-port = {
     title = "Odysseus loopback tools call port 7011; the container listens on 7000";
@@ -208,4 +172,90 @@
     '';
   };
   # END WORKAROUND(odysseus-internal-port)
+
+  # WORKAROUND(pin-mcp-nixos)
+  pin-mcp-nixos = {
+    title = "mcp-nixos 3.0.2 pinned from nixpkgs 23bf328: its python3.14-fastmcp dependency fails…";
+    added = "2026-12-31";
+    hosts = [
+      "razer-nixos"
+      "ryzn-server"
+      "work-nix-wsl"
+    ];
+    problem = ''
+      its python3.14-fastmcp dependency fails test_oauth_proxy_storage::test_storage_data_structure in its check phase
+
+      Builds at nixpkgs 23bf328 (main); fails at 0a961f2 (this bump).
+    '';
+    workaround = ''
+      The `pin` below takes `mcp-nixos` from nixpkgs 23bf328, the revision main
+      built last, so every host keeps the 3.0.2 it already runs while the
+      rest of nixpkgs moves; package-pins.nix turns it into an overlay.
+      Added by pin-package.sh from the weekly bump's fix stage.
+    '';
+    files = [ ];
+    upstream = {
+      issue = "https://github.com/NixOS/nixpkgs/issues/607352";
+    };
+    pin = {
+      attr = "mcp-nixos";
+      rev = "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
+      narHash = "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=";
+      version = "3.0.2";
+    };
+    resolved = {
+      kind = "builds";
+      attr = "mcp-nixos";
+      input = "nixpkgs";
+    };
+    retire = "auto";
+    removal = ''
+      Retired by the weekly run once
+      `mcp-nixos` builds again at the revision nixpkgs is locked to.
+      Deleting this entry is the whole removal; nothing else is fenced.
+    '';
+  };
+  # END WORKAROUND(pin-mcp-nixos)
+
+  # WORKAROUND(pin-stu)
+  pin-stu = {
+    title = "stu 0.7.6 pinned from nixpkgs 23bf328: its vendored wl-clipboard-rs 0.9.0 no longer compiles under the new rustc type…";
+    added = "2026-12-31";
+    hosts = [
+      "razer-nixos"
+      "ryzn-server"
+      "work-nix-wsl"
+    ];
+    problem = ''
+      its vendored wl-clipboard-rs 0.9.0 no longer compiles under the new rustc type inference (E0277, collect into Result<!, _>)
+
+      Builds at nixpkgs 23bf328 (main); fails at 0a961f2 (this bump).
+    '';
+    workaround = ''
+      The `pin` below takes `stu` from nixpkgs 23bf328, the revision main
+      built last, so every host keeps the 0.7.6 it already runs while the
+      rest of nixpkgs moves; package-pins.nix turns it into an overlay.
+      Added by pin-package.sh from the weekly bump's fix stage.
+    '';
+    files = [ ];
+    upstream = { };
+    pin = {
+      attr = "stu";
+      rev = "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
+      narHash = "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=";
+      version = "0.7.6";
+    };
+    resolved = {
+      kind = "builds";
+      attr = "stu";
+      input = "nixpkgs";
+    };
+    retire = "auto";
+    removal = ''
+      Retired by the weekly run once
+      `stu` builds again at the revision nixpkgs is locked to.
+      Deleting this entry is the whole removal; nothing else is fenced.
+    '';
+  };
+  # END WORKAROUND(pin-stu)
 }

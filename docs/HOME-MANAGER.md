@@ -149,7 +149,7 @@ without per-user lines.
 | `jujutsu` | `enable`, `useSecretsForIdentity` | identity comes from the SOPS personal-info secrets when `useSecretsForIdentity` is set |
 | `carapace` | `enable` (default on) | shell completion helpers, zsh integration only |
 | `direnv` | `enable` | direnv integration |
-| `cargoSweep` | `enable` | weekly systemd user timer running `cargo sweep --recursive --time` over `~/projects`; uses `--time` because `--installed` asks rustup, which has no Nix toolchains |
+| `cargoSweep` | `enable` | weekly systemd user timer running `cargo-clean-all --keep-days 14` over `~/projects`: removes the whole `target/` of any project not built in 14 days (nixpkgs dropped the abandoned `cargo-sweep`) |
 | `rofi` | `enable` | app launcher |
 | `sesh` | `enable` | session helper |
 | `fastfetch` | `enable` | system info output |
@@ -266,7 +266,7 @@ See [`SOPS.md`](SOPS.md) for the full secrets workflow.
 The checked-in home configs currently show three broad patterns:
 
 - `home/cyberfighter/home.nix`: full desktop-oriented setup with SSH, Fish/Zsh, LazyVim, Zed, Ghostty, Alacritty, Bitwarden, Noctalia, and several tool submodules
-- `home/jdguillot/home.nix`: work-oriented WSL setup with SSH, LazyVim, Firefox, Direnv, cargo-sweep timer, tmux, zellij, `mc`, and work Git include files
+- `home/jdguillot/home.nix`: work-oriented WSL setup with SSH, LazyVim, Firefox, Direnv, cargo-clean-all timer, tmux, zellij, `mc`, and work Git include files
 - `home/minimal/home.nix`: smaller server/VM setup with SSH, Zsh, Neovim/LazyVim, tmux, Yazi, and a lighter tool set
 
 ## Further reading

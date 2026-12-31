@@ -1,6 +1,6 @@
 services:
   upsnap:
-    image: ghcr.io/seriousm4x/upsnap:5.7.5
+    image: ghcr.io/seriousm4x/upsnap:5.7.7
     container_name: upsnap
     restart: "no"
     # Host network: Wake-on-LAN magic packets are broadcasts on the LAN.

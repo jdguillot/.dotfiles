@@ -25,7 +25,6 @@ let
   # that issue closes.
   patches = [
     ./patches/research-probe-timeout.patch
-    ./patches/no-substring-mode-switch.patch
     ./patches/mcp-email-imap-maxline.patch
   ];
 
