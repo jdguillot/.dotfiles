@@ -9,21 +9,21 @@ let
 in
 {
   options.cyberfighter.features.tools.cargoSweep = {
-    enable = lib.mkEnableOption "scheduled cargo-sweep of stale Rust build output";
+    enable = lib.mkEnableOption "scheduled cleanup of stale Rust build output (cargo-clean-all)";
 
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [ pkgs.cargo-sweep ];
+    home.packages = [ pkgs.cargo-clean-all ];
 
     systemd.user.services.cargo-sweep = {
       Unit.Description = "Remove stale Cargo build artifacts";
       Service = {
         Type = "oneshot";
-        # --time, not --installed: toolchains come from Nix, so rustup has none to report.
-        # Artifacts unused for 14 days, anywhere under ~/projects.
+        # Removes a project's whole target/ once nothing in it was built for
+        # 14 days; -y because the timer has no TTY to confirm on.
         ExecStart = [
-          "${lib.getExe pkgs.cargo-sweep} sweep --recursive --time 14 ${config.home.homeDirectory}/projects"
+          "${lib.getExe pkgs.cargo-clean-all} --keep-days 14 -y ${config.home.homeDirectory}/projects"
         ];
         Nice = 19;
         IOSchedulingClass = "idle";
@@ -31,7 +31,7 @@ in
     };
 
     systemd.user.timers.cargo-sweep = {
-      Unit.Description = "Scheduled cargo-sweep";
+      Unit.Description = "Scheduled cleanup of stale Cargo build artifacts";
       Timer = {
         OnCalendar = "weekly";
         # Catch up on runs missed while the machine (or WSL VM) was off.

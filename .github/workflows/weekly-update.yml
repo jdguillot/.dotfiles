@@ -41,9 +41,11 @@ on:
         type: boolean
         default: false
       fix-timeout-minutes:
-        description: Wall-clock budget for the fix agent before it is stopped.
+        description: >-
+          Wall-clock budget for the fix agent before it is stopped. 0 scales
+          it with the number of root failures the build hit.
         type: number
-        default: 60
+        default: 0
       hold:
         description: >-
           Inputs to hold at their current revision regardless of what the
@@ -330,6 +332,7 @@ jobs:
           /package-notes.md
           /reboot-notes.md
           /build-failure.log
+          /root-failures.md
           /smoke.log
           /fix-notes.md
           /late-holds.json
@@ -449,11 +452,13 @@ jobs:
           # them, and this one is thrown away with the job.
           HOME: ${{ runner.temp }}/agent-home
           OPENCODE_CONFIG: ${{ github.workspace }}/.github/opencode/opencode.json
-          # Empty on a scheduled run, where `inputs` carries nothing. An hour
-          # rather than half of one: the model is on this host's loopback and
-          # is shared with whatever else is using the GPU, so the same work
-          # can take twice as long depending on the week.
-          BUDGET_MINUTES: ${{ inputs.fix-timeout-minutes || 60 }}
+          # Empty on a scheduled run, where `inputs` carries nothing. The model
+          # shares this host's GPU and answers about every two minutes, so the
+          # budget is per breakage, not per run; the cap keeps the GPU guard.
+          BUDGET_OVERRIDE: ${{ inputs.fix-timeout-minutes || 0 }}
+          FIX_BUDGET_BASE: 45
+          FIX_BUDGET_PER_ROOT: 15
+          FIX_BUDGET_MAX: 120
         run: |
           mkdir -p "$HOME/.config/opencode"
           # opencode reads skills from $XDG_CONFIG_HOME/opencode/skills, and
@@ -471,6 +476,19 @@ jobs:
           fi
           echo "attempted=true" >> "$GITHUB_OUTPUT"
           .github/scripts/changed-inputs.sh > changed-inputs.txt
+          # Before the trim below, which can cut a root failure out of the log.
+          if ! .github/scripts/root-failures.sh > root-failures.md; then
+            echo "root-failures.sh could not read the log; build-failure.log is all there is." > root-failures.md
+          fi
+          roots=$(.github/scripts/root-failures.sh --count 2>/dev/null || echo 0)
+          if [ "$BUDGET_OVERRIDE" -gt 0 ]; then
+            BUDGET_MINUTES=$BUDGET_OVERRIDE
+          else
+            BUDGET_MINUTES=$((FIX_BUDGET_BASE + FIX_BUDGET_PER_ROOT * (roots > 0 ? roots : 1)))
+            if [ "$BUDGET_MINUTES" -gt "$FIX_BUDGET_MAX" ]; then BUDGET_MINUTES=$FIX_BUDGET_MAX; fi
+          fi
+          echo "budget=$BUDGET_MINUTES" >> "$GITHUB_OUTPUT"
+          echo "Fix agent budget: ${BUDGET_MINUTES}m for $roots root failure(s)" >> "$GITHUB_STEP_SUMMARY"
           # The agent reads this; the head of a Nix trace is the useful part,
           # but the error itself is at the tail, so keep both ends.
           if [ "$(wc -c < build-failure.log)" -gt 120000 ]; then
@@ -561,7 +579,7 @@ jobs:
           steps.verify.outputs.green != 'true' &&
           steps.reverify.outputs.green != 'true'
         env:
-          BUDGET_MINUTES: ${{ inputs.fix-timeout-minutes || 60 }}
+          BUDGET_MINUTES: ${{ steps.fix.outputs.budget }}
           AGENT_ATTEMPTED: ${{ steps.fix.outputs.attempted }}
           AGENT_STOPPED: ${{ steps.fix.outputs.stopped }}
           AGENT_BLOCKED: ${{ steps.smoke.outputs.reason }}
@@ -668,6 +686,7 @@ jobs:
             smoke-status.txt
             unreachable-pins.txt
             build-failure.log
+            root-failures.md
             fix-notes.md
             late-holds.json
             hold-report.md

@@ -16,16 +16,15 @@ let
   ollamaCfg = config.cyberfighter.features.ai.ollama;
   searxngCfg = config.cyberfighter.features.searxng;
 
-  # `dev` is upstream's default branch, where fixes land first. tack only
-  # moves it on an explicit `tack update odysseus`; on a bump, re-check
-  # which patches upstream has made redundant. The image is built from this
-  # tree on first start.
+  # `dev` is upstream's default branch, where fixes land first; the weekly
+  # bump's `tack update` moves it. A patch upstream has since made redundant
+  # usually stops applying and fails that build. The image is built from
+  # this tree on first start.
   src = (import ../../../../.tack).odysseus;
   # Each patch names its upstream issue in a header comment; drop it when
-  # that issue closes.
+  # upstream fixes it, which can land while the issue is still open.
   patches = [
     ./patches/research-probe-timeout.patch
-    ./patches/no-substring-mode-switch.patch
     ./patches/mcp-email-imap-maxline.patch
   ];
 

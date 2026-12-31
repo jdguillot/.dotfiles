@@ -31,6 +31,8 @@ nix eval .#homeConfigurations --apply builtins.attrNames --json > build-homes.js
 failed=()
 while read -r h; do
   echo "::group::build $h"
+  # Marks whose stderr follows, for root-failures.sh.
+  echo "### target: $h" >> build-failure.log
   # --no-link: the toplevel is kept alive by the printed path being pushed
   # to the caches in the next job, not by a result symlink in a workspace
   # that is deleted when the ephemeral runner is torn down.
@@ -51,6 +53,7 @@ done < <(tr -d '[]" ' < build-hosts.json | tr ',' '\n' | grep .)
 # nothing else noticing, and their closures are worth caching too.
 while read -r hc; do
   echo "::group::build home $hc"
+  echo "### target: home:$hc" >> build-failure.log
   # The attribute name carries a `@`, so the attrpath needs quoting.
   if nix build --fallback --no-link --print-out-paths \
        ".#homeConfigurations.\"$hc\".activationPackage" \

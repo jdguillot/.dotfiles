@@ -5,8 +5,16 @@ routes: adapt this repository to an upstream change, pin the one nixpkgs
 package that broke, or hold one input back. All three are real outcomes.
 Deciding which one this is, quickly, is most of the work.
 
-Read `build-failure.log` first. Its last line names every target that
-failed, in the form the build script uses:
+Read `root-failures.md` first. It is built from `build-failure.log` before
+you start and lists every distinct breakage once: each derivation whose own
+build failed, and each evaluation error, with the targets it broke and the
+log line where it starts. It is complete. Every failing target traces to an
+entry in it, so do not rebuild hosts to discover more failures; read each
+entry's lines in `build-failure.log` for its detail instead. When it lists
+several, they are independent fixes: work through them in order.
+
+The last line of `build-failure.log` names every target that failed, in the
+form the build script uses:
 
     failed to build: home:cyberfighter@razer-nixos home:cyberfighter@ryzn-server
 
@@ -101,8 +109,8 @@ Describe the failure in the reason (the error, the step that fails) without
 revisions; the script records main's and this bump's nixpkgs itself and
 refuses a reason that names one.
 
-`<attr>` is the package's top-level nixpkgs attribute, exactly as `nix build
-nixpkgs#<attr>` would take it. The script adds a `pin` entry to
+`<attr>` is the package's top-level nixpkgs attribute (`stu`, never
+`python3Packages.fastmcp`). The script adds a `pin` entry to
 `workarounds.nix` that takes the package from the nixpkgs revision `main`
 has -- the one every host built and runs today, so nothing moves backwards
 -- and `package-pins.nix` turns it into an overlay. The entry retires
@@ -172,6 +180,13 @@ toplevel build takes minutes.
   anyway; running it here can eat the whole budget on targets that were
   never broken. It also truncates `build-failure.log`, so you would lose the
   failure you are reading.
+- Test a package against this tree, never against `nixpkgs#<attr>`.
+  `nixpkgs#` resolves through this host's registry, not the bumped lock, so
+  it builds a different revision and can succeed from cache while the
+  bumped one fails. Use the flake's own package set:
+
+      nix build --no-link .#nixosConfigurations.<host>.pkgs.<attr>
+
 - Reproduce, then hypothesise. One command that shows the real error is
   worth more than three that confirm what you already assumed.
 - Never conclude from a command whose stderr you discarded. If you redirect
