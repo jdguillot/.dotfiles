@@ -55,6 +55,10 @@ let
     APP_PORT = "7000";
     APP_DATA_DIR = "${stateDir}/data";
     APP_LOGS_DIR = "${stateDir}/logs";
+    # SSH keys, Hugging Face downloads and Cookbook-installed tools. Upstream
+    # requires it outside APP_DATA_DIR; its default is under the read-only
+    # project directory.
+    APP_COOKBOOK_DIR = "${stateDir}/cookbook-data";
 
     # Model discovery scans this host for serve ports (11434 included), and
     # EMBEDDING_URL defaults to http://$LLM_HOST:11434/v1/embeddings.
@@ -354,6 +358,10 @@ in
           "h ${stateDir} - - - - +C"
           "d ${stateDir}/data 0750 ${puid} ${pgid} -"
           "d ${stateDir}/logs 0750 ${puid} ${pgid} -"
+          "d ${stateDir}/cookbook-data 0750 ${puid} ${pgid} -"
+          "d ${stateDir}/cookbook-data/ssh 0700 ${puid} ${pgid} -"
+          "d ${stateDir}/cookbook-data/huggingface 0750 ${puid} ${pgid} -"
+          "d ${stateDir}/cookbook-data/local 0750 ${puid} ${pgid} -"
         ];
 
         cyberfighter.features.compose.projects.odysseus = {

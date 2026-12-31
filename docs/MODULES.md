@@ -836,9 +836,9 @@ Upstream publishes **no image and no release tags**, so `build: .` off a source
 tree is the supported install. The module pins that tree as the tack pin
 `odysseus` (upstream's `dev` branch, where fixes land first) and a systemd
 oneshot runs `docker compose up -d --build`, so a bad upstream commit can
-never block a `nixos-rebuild`, and the pinned rev is the only version pin. `tack update odysseus` bumps it.
+never block a `nixos-rebuild`, and the pinned rev is the only version pin. The weekly bump's `tack update` moves it.
 
-Two details the compose invocation depends on:
+Three details the compose invocation depends on:
 
 - **`-p odysseus`.** The project directory is a store path, so without an
   explicit project name every source bump renames the project and orphans its
@@ -848,6 +848,12 @@ Two details the compose invocation depends on:
   `docker0`'s address, but the packet still *arrives* on the compose bridge, so
   `exposeToContainers`' `docker0` rule never matches it. The module pins the
   interface name (`br-odysseus`) and opens `ai.ollama.port` on it.
+- **Every host path is set.** Upstream's compose file defaults its bind
+  mounts to `./data`, `./logs` and `./cookbook-data`, relative to the project
+  directory, which here is a read-only store path. The module points
+  `APP_DATA_DIR`, `APP_LOGS_DIR` and `APP_COOKBOOK_DIR` under
+  `/var/lib/odysseus`; a new upstream mount with a `./` default fails
+  `up` with `read-only file system` until it gets the same treatment.
 
 `OLLAMA_BASE_URL` is `http://host.docker.internal:<port>/v1` whenever
 `ai.ollama` is enabled with `exposeToContainers`. The `/v1` suffix is required;
